@@ -1,0 +1,30 @@
+# Python & FastAPI
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
+env/
+.env
+
+# Flutter & Mobile
+.dart_tool/
+.fvm/
+.idea/
+build/
+*.apk
+*.aab
+
+# AI Models & Heavy Datasets (Chặn file nặng >100MB)
+*.pt
+*.pth
+*.onnx
+*.weights
+*.bin
+dataset_raw/
+
+# OS & Code Editors
+.DS_Store
+Thumbs.db
+.vscode/
+*.swp
