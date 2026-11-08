@@ -3,29 +3,24 @@ import requests
 import time
 
 SPECIES_LIST = {
-    # Nhóm 1: Linh trưởng
-    "Vooc_Cha_Va_Chan_Nau": "Pygathrix nemaeus",
     "Khi_Duoi_Dai": "Macaca fascicularis",
-    "Cu_Li_Nho": "Nycticebus pygmaeus",
-    # Nhóm 2: Bò sát & Lưỡng cư
     "Ran_Luc_Mep_Trang": "Trimeresurus albolabris",
     "Ran_Cap_Nia_Nam": "Bungarus candidus",
     "Ech_Reu": "Theloderma corticale",
-    # Nhóm 3: Thú hoang dã
-    "Meo_Rung": "Prionailurus bengalensis",
+    "Rua_Nui_Vang": "Indotestudo elongata",
     "Te_Te_Java": "Manis javanica",
     "Soc_Bung_Do": "Callosciurus erythraeus",
-    # Nhóm 4: Chim
     "Hong_Hoang": "Buceros bicornis",
     "Boi_Ca_Thuong": "Alcedo atthis",
-    "Ga_Loi_Trang": "Lophura nycthemera",
-    # Nhóm 5: Côn trùng
     "Buom_Khe": "Attacus atlas",
     "Bo_Ngua": "Tenodera sinensis", 
-    "Bo_Rua_7_Cham": "Coccinella septempunctata"
+    "Bo_Rua_7_Cham": "Coccinella septempunctata",
+    "Cheo_Cheo": "Tragulus kanchil",
+    "Rong_Dat": "Physignathus cocincinus",
+    "Ky_Da_Hoa": "Varanus salvator"
 }
 
-TARGET_IMAGES_PER_SPECIES = 200
+TARGET_IMAGES_PER_SPECIES = 250
 BASE_API_URL = "https://api.inaturalist.org/v1/observations"
 HEADERS = {"User-Agent": "VN_Wildlife_Wiki_Student_Project/1.0"}
 MAIN_FOLDER = "VN_Wildlife_Dataset"
@@ -70,7 +65,7 @@ def scrape_inaturalist():
         while downloaded_count < TARGET_IMAGES_PER_SPECIES:
             params = {
                 "taxon_name": scientific_name,
-                "quality_grade": "research",
+                "quality_grade": "research", # needs_id,casual nếu muốn bổ sung các ảnh chưa kiểm duyệt
                 "has": "photos",
                 "per_page": 100,
                 "page": page
