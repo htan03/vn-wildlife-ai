@@ -12,6 +12,10 @@ ai_pipeline/data_scraping/venv/
 # Chặn tập ảnh thô
 ai_pipeline/data_scraping/VN_Wildlife_Dataset/
 
+# Chặn file zip
+ai_pipeline/datasets/*.zip
+ai_pipeline/data_scraping/VN_Wildlife_Dataset/
+
 # Flutter & Mobile
 .dart_tool/
 .fvm/
