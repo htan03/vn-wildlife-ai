@@ -12,12 +12,12 @@ SPECIES_LIST = {
     "Soc_Bung_Do": "Callosciurus erythraeus",
     "Hong_Hoang": "Buceros bicornis",
     "Boi_Ca_Thuong": "Alcedo atthis",
-    "Buom_Khe": "Attacus atlas",
-    "Bo_Ngua": "Tenodera sinensis", 
+    "Buom_Khe": "Attacus atlas", 
     "Bo_Rua_7_Cham": "Coccinella septempunctata",
     "Cheo_Cheo": "Tragulus kanchil",
-    "Rong_Dat": "Physignathus cocincinus",
-    "Ky_Da_Hoa": "Varanus salvator"
+    "Ky_Da_Hoa": "Varanus salvator",
+    "Ga_so_nguc_vay": "Scaly-breasted Partridge",
+    "Hac_Co_Trang": "Woolly-necked Stork"
 }
 
 TARGET_IMAGES_PER_SPECIES = 250
@@ -65,7 +65,7 @@ def scrape_inaturalist():
         while downloaded_count < TARGET_IMAGES_PER_SPECIES:
             params = {
                 "taxon_name": scientific_name,
-                "quality_grade": "research", # needs_id,casual nếu muốn bổ sung các ảnh chưa kiểm duyệt
+                "quality_grade": "research", # needs_id,casual nếu cần bổ sung các ảnh chưa kiểm duyệt
                 "has": "photos",
                 "per_page": 100,
                 "page": page
