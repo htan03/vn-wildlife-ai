@@ -37,3 +37,17 @@ dataset_raw/
 Thumbs.db
 .vscode/
 *.swp
+
+# Maven build output
+target/
+
+# IntelliJ và bản sao cấu hình cũ
+.idea/
+.idea-backup*/
+*.iml
+
+# Log
+*.log
+
+.planning/
+.serena/
