@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light">
+    <title>Đăng nhập quản trị · VN Wildlife</title>
+    <link rel="stylesheet" th:href="@{/css/admin.css}" href="/css/admin.css">
+    <script defer th:src="@{/js/admin-ui.js}" src="/js/admin-ui.js"></script>
+  </head>
+  <body class="login-page">
+    <a href="#loginForm" class="skip-link">Đến biểu mẫu đăng nhập</a>
+    <main class="login-shell">
+      <section class="login-story" aria-label="VN Wildlife">
+        <div class="login-brand" th:replace="~{fragments/admin-ui :: brand}"></div>
+        <div class="story-heading">
+          <p class="eyebrow">TỪ HIỆN TRƯỜNG ĐẾN HIỂU BIẾT</p>
+          <p class="story-title">Mỗi ghi nhận,<br>một điều<br>
+            <em>đáng gìn giữ.</em>
+          </p>
+          <p class="story-description">Cùng kiểm chứng những quan sát<br>về động vật hoang dã Việt Nam.</p>
+        </div>
+        <div class="story-art">
+          <img th:src="@{/images/field-study.svg}" src="/images/field-study.svg" alt="" width="560" height="440">
+        </div>
+        <div class="story-bottom">
+          <span class="specimen-index">01 — NHẬT KÝ SINH THÁI</span>
+          <span class="story-line"></span>
+          <span class="story-sign">Quan sát. Hiểu. Bảo vệ.</span>
+        </div>
+      </section>
+      <section class="login-form-panel" aria-labelledby="loginHeading">
+        <div class="login-topline">
+          <span class="portal-label">CỔNG QUẢN TRỊ</span>
+          <span class="access-tag">
+            <svg class="icon " viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="5" y="10" width="14" height="11" rx="2"></rect>
+              <path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"></path>
+            </svg> Truy cập có phân quyền</span>
+        </div>
+        <div class="login-form-inner">
+          <div class="form-brand">
+            <div th:replace="~{fragments/admin-ui :: brand}"></div>
+          </div>
+          <div class="section-number">/ ĐĂNG NHẬP</div>
+          <h1 id="loginHeading">Chào bạn<br>trở lại.</h1>
+          <p class="form-intro">Đăng nhập để quản lý danh mục<br class="desktop-break"> và kiểm duyệt các đóng góp mới.</p>
+          <div class="notice notice-error" role="alert" th:if="${param.error}" data-auth-error>
+            <svg class="icon " viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"></circle>
+              <path d="M12 11v6m0-10h.01"></path>
+            </svg>
+            <span>Thông tin đăng nhập không hợp lệ hoặc tài khoản không được phép truy cập.</span>
+          </div>
+          <div class="notice notice-success" role="status" th:if="${param.logout}" data-auth-logout>
+            <svg class="icon " viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m5 12 4 4L19 6"></path>
+            </svg>
+            <span>Bạn đã đăng xuất an toàn.</span>
+          </div>
+          <form id="loginForm" class="login-form" th:action="@{/admin/login}" action="/admin/login" method="post" data-login-form>
+            <div class="field">
+              <label for="email">Email quản trị</label>
+              <div class="input-wrap">
+                <svg class="icon " viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+                  <path d="m4 6 8 7 8-7"></path>
+                </svg>
+                <input id="email" name="email" type="email" autocomplete="username" placeholder="Nhập email của bạn" required maxlength="254" spellcheck="false" autocapitalize="none">
+              </div>
+            </div>
+            <div class="field">
+              <label for="password">Mật khẩu</label>
+              <div class="input-wrap">
+                <svg class="icon " viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="5" y="10" width="14" height="11" rx="2"></rect>
+                  <path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"></path>
+                </svg>
+                <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Nhập mật khẩu" required>
+                <button class="password-toggle" type="button" aria-label="Hiện mật khẩu" aria-controls="password" aria-pressed="false" data-password-toggle>
+                  <svg class="icon " viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"></path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <button class="button button-primary login-submit" type="submit">
+              <span>Đăng nhập</span>
+              <svg class="icon " viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14m-6-6 6 6-6 6"></path>
+              </svg>
+            </button>
+          </form>
+          <p class="login-restriction">
+            <svg class="icon " viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-Q9V6l8-3Z"></path>
+              <path d="m8 12 3 3 5-6"></path>
+            </svg> Chỉ dành cho tài khoản quản trị được cấp quyền.</p>
+        </div>
+        <div th:replace="~{fragments/admin-ui :: footer}"></div>
+      </section>
+    </main>
+    <div class="toast" role="status" aria-live="polite" data-toast hidden></div>
+  </body>
+</html>

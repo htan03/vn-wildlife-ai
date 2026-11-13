@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+  <body>
+    <a class="brand" th:fragment="brand" th:href="@{/admin/dashboard}" href="/admin/dashboard" aria-label="VN Wildlife — trang quản trị">
+      <span class="brand-mark" aria-hidden="true">
+        <span>V</span>
+        <span>N</span>
+      </span>
+      <span class="brand-wordmark">VN Wildlife<small>NHẬT KÝ SINH THÁI</small>
+      </span>
+    </a>
+    <aside class="sidebar" id="adminSidebar" th:fragment="sidebar(activePage)" aria-label="Điều hướng quản trị">
+      <div class="sidebar-head">
+        <div th:replace="~{fragments/admin-ui :: brand}"></div>
+        <button class="icon-button sidebar-close" type="button" data-menu-close aria-label="Đóng menu">
+          <svg class="icon " viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m6 6 12 12M18 6 6 18"></path>
+          </svg>
+        </button>
+      </div>
+      <div class="sidebar-label">KHÔNG GIAN QUẢN TRỊ</div>
+      <nav class="main-nav">
+        <a class="nav-link" th:href="@{/admin/dashboard}" href="/admin/dashboard" th:classappend="${activePage == 'dashboard'} ? 'is-active' : ''" th:attr="aria-current=${activePage == 'dashboard' ? 'page' : null}">
+          <svg class="icon " viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1.3"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1.3"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1.3"></rect>
+            <rect x="14" y="14" width="7" height="7" rx="1.3"></rect>
+          </svg>
+          <span>Tổng quan</span>
+          <svg class="icon nav-chevron" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m9 5 7 7-7 7"></path>
+          </svg>
+        </a>
+        <a class="nav-link" href="#" aria-disabled="true" data-unavailable="Đóng góp">
+          <svg class="icon " viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 4h16l2 12v4H2v-4L4 4Z"></path>
+            <path d="M2 15h6l2 3h4l2-3h6"></path>
+          </svg>
+          <span>Đóng góp</span>
+        </a>
+        <a class="nav-link" href="#" aria-disabled="true" data-unavailable="Danh mục động vật">
+          <svg class="icon " viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 3c-1 7 2 12-5 16C8 23 1 15 6 9c3-4 8-3 14-6Z"></path>
+            <path d="M4 21 16 9m-8 8v-5m4 1h5"></path>
+          </svg>
+          <span>Danh mục động vật</span>
+        </a>
+        <a class="nav-link" href="#" aria-disabled="true" data-unavailable="Người dùng">
+          <svg class="icon " viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="9" cy="8" r="3"></circle>
+            <path d="M2 21v-3a7 7 0 0 1 14 0v3M17 5a3 3 0 0 1 0 6m2 3a6 6 0 0 1 3 5v2"></path>
+          </svg>
+          <span>Người dùng</span>
+        </a>
+        <a class="nav-link" href="#" aria-disabled="true" data-unavailable="Bản đồ nội bộ">
+          <svg class="icon " viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15"></path>
+          </svg>
+          <span>Bản đồ nội bộ</span>
+        </a>
+      </nav>
+      <div class="sidebar-note">
+        <svg class="icon " viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z"></path>
+          <path d="m8 12 3 3 5-6"></path>
+        </svg>
+        <p>Giữ riêng vị trí.<br>
+          <strong>Bảo vệ điều quý giá.</strong>
+        </p>
+      </div>
+      <div class="sidebar-bottom">
+        <span class="role-dot"></span> Quyền quản trị viên <span class="role-tag">ADMIN</span>
+      </div>
+    </aside>
+    <header class="topbar" th:fragment="topbar">
+      <div class="topbar-start">
+        <button class="icon-button mobile-menu" type="button" data-menu-open aria-controls="adminSidebar" aria-expanded="false" aria-label="Mở menu">
+          <svg class="icon " viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16"></path>
+          </svg>
+        </button>
+        <span class="breadcrumb">Quản trị <span>/</span>
+          <strong>Tổng quan</strong>
+        </span>
+      </div>
+      <div class="topbar-end">
+        <span class="workspace-tag">
+          <svg class="icon " viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="5" y="10" width="14" height="11" rx="2"></rect>
+            <path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"></path>
+          </svg> Không gian nội bộ</span>
+        <span class="topbar-divider"></span>
+        <details class="profile-menu">
+          <summary aria-label="Mở tài khoản quản trị">
+            <span class="avatar">AD</span>
+            <span class="profile-label">Quản trị viên</span>
+            <svg class="icon " viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6"></path>
+            </svg>
+          </summary>
+          <div class="profile-popover">
+            <span class="eyebrow">TÀI KHOẢN HIỆN TẠI</span>
+            <strong data-user-email th:text="${email != null ? email : 'Quản trị viên'}">Quản trị viên</strong>
+            <form th:action="@{/admin/logout}" action="/admin/logout" method="post">
+              <button class="logout-button" type="submit">
+                <svg class="icon " viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M9 4H4v16h5m7-13 5 5-5 5m-7-5h12"></path>
+                </svg> Đăng xuất</button>
+            </form>
+          </div>
+        </details>
+      </div>
+    </header>
+    <footer class="site-footer" th:fragment="footer">
+      <span>VN Wildlife <span class="footer-dot">·</span> Nhật ký sinh thái Việt Nam</span>
+      <span>Ghi nhận có trách nhiệm.</span>
+    </footer>
+  </body>
+</html>
