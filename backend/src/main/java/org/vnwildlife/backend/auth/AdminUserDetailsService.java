@@ -21,10 +21,6 @@ public class AdminUserDetailsService implements UserDetailsService {
         if (user.getRole() != UserRole.ADMIN || user.getStatus() != UserStatus.ACTIVE) {
             throw new UsernameNotFoundException("Thông tin đăng nhập không hợp lệ");
         }
-        return org.springframework.security.core.userdetails.User
-                .withUsername(user.getEmail())
-                .password(user.getPasswordHash())
-                .roles("ADMIN")
-                .build();
+        return new AdminPrincipal(user);
     }
 }

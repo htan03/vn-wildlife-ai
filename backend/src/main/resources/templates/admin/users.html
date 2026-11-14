@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light">
+    <meta name="_csrf" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:content="${_csrf.headerName}">
+    <title>Người dùng · VN Wildlife</title>
+    <link rel="stylesheet" th:href="@{/css/admin.css}" href="/css/admin.css">
+    <link rel="stylesheet" th:href="@{/css/admin-users.css}" href="/css/admin-users.css">
+    <script defer th:src="@{/js/admin-ui.js}" src="/js/admin-ui.js"></script>
+    <script defer th:src="@{/js/admin-users.js}" src="/js/admin-users.js"></script>
+  </head>
+  <body class="dashboard-page users-page" th:attr="data-current-user-id=${currentUserId},data-users-api=@{/api/admin/users}">
+    <a href="#pageMain" class="skip-link">Đến nội dung chính</a>
+    <div th:replace="~{fragments/admin-ui :: sidebar('users')}"></div>
+    <button class="sidebar-backdrop" data-menu-close aria-label="Đóng menu" hidden></button>
+    <div class="workspace">
+      <div th:replace="~{fragments/admin-ui :: topbar}"></div>
+      <main class="page-main" id="pageMain">
+        <section class="page-heading users-heading">
+          <div>
+            <p class="eyebrow">QUẢN LÝ TÀI KHOẢN</p>
+            <h1>Người dùng</h1>
+            <p>Theo dõi tài khoản và quản lý quyền truy cập.</p>
+          </div>
+          <button class="button button-primary users-primary" type="button" data-create-user>+ Thêm người dùng</button>
+        </section>
+        <noscript><p class="users-alert">Vui lòng bật JavaScript để quản lý người dùng.</p></noscript>
+        <div class="users-alert" role="alert" data-users-error hidden>
+          <span data-users-error-text></span>
+          <button class="users-text-button" type="button" data-load-retry>Thử lại</button>
+          <a class="users-text-button" th:href="@{/admin/login}" href="/admin/login" data-login-again hidden>Đăng nhập lại</a>
+        </div>
+        <section class="panel" aria-labelledby="usersHeading">
+          <div class="panel-heading">
+            <div>
+              <p class="section-number">TÀI KHOẢN / DANH SÁCH</p>
+              <h2 id="usersHeading">Danh sách người dùng</h2>
+              <p>Xem thông tin, cập nhật hoặc khóa quyền truy cập.</p>
+            </div>
+            <span class="panel-count" data-users-total>Đang tải…</span>
+          </div>
+          <form class="users-filters" data-user-filters role="search" aria-label="Tìm và lọc người dùng">
+            <div class="users-search-field">
+              <label for="userKeyword">Tên hoặc email</label>
+              <input id="userKeyword" name="keyword" type="search" placeholder="Tìm theo tên hoặc email…" maxlength="254">
+            </div>
+            <div>
+              <label for="userRole">Vai trò</label>
+              <select id="userRole" name="role">
+                <option value="">Tất cả vai trò</option>
+                <option value="USER">Người dùng</option>
+                <option value="ADMIN">Quản trị viên</option>
+              </select>
+            </div>
+            <div>
+              <label for="userStatus">Trạng thái</label>
+              <select id="userStatus" name="status">
+                <option value="">Tất cả trạng thái</option>
+                <option value="ACTIVE">Đang hoạt động</option>
+                <option value="BLOCKED">Đã khóa</option>
+              </select>
+            </div>
+            <button class="button users-button users-filter-button" type="submit">Tìm kiếm</button>
+            <button class="button users-button users-filter-button users-refresh-button" type="reset" aria-label="Đặt lại bộ lọc" title="Đặt lại bộ lọc">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 4v6h-6"></path>
+                <path d="M20 10a8 8 0 1 0-2.3 7.7"></path>
+              </svg>
+            </button>
+          </form>
+          <p class="users-loading" role="status" data-users-loading>Đang tải danh sách người dùng…</p>
+          <div class="table-scroll" data-users-table aria-busy="true">
+            <table class="observations-table users-table">
+              <caption class="sr-only">Thông tin và thao tác quản lý người dùng</caption>
+              <thead>
+                <tr>
+                  <th scope="col">TÊN HIỂN THỊ</th>
+                  <th scope="col">EMAIL</th>
+                  <th scope="col">VAI TRÒ</th>
+                  <th scope="col">TRẠNG THÁI</th>
+                  <th scope="col">NGÀY TẠO</th>
+                  <th scope="col">THAO TÁC</th>
+                </tr>
+              </thead>
+              <tbody data-users-body></tbody>
+            </table>
+          </div>
+          <div class="table-footer users-pagination">
+            <span data-users-summary aria-live="polite">Đang tải danh sách…</span>
+            <div class="users-page-controls">
+              <label for="userPageSize">Mỗi trang</label>
+              <select id="userPageSize" data-page-size>
+                <option value="10">10</option>
+                <option value="20" selected>20</option>
+                <option value="50">50</option>
+                <option value="100">100</option>
+              </select>
+              <button class="button users-button" type="button" data-previous-page disabled>Trước</button>
+              <span data-page-label>Trang 0 / 0</span>
+              <button class="button users-button" type="button" data-next-page disabled>Sau</button>
+            </div>
+          </div>
+        </section>
+      </main>
+      <div th:replace="~{fragments/admin-ui :: footer}"></div>
+    </div>
+
+    <dialog class="users-dialog" id="userEditor" aria-labelledby="userEditorTitle">
+      <div class="dialog-top">
+        <p class="eyebrow">QUẢN LÝ TÀI KHOẢN</p>
+        <button class="icon-button" type="button" data-close-dialog aria-label="Đóng form người dùng">×</button>
+      </div>
+      <h2 id="userEditorTitle">Thêm người dùng</h2>
+      <p class="users-dialog-intro" data-editor-description></p>
+      <form class="users-form" data-user-form>
+        <div class="field">
+          <label for="userDisplayName">Tên hiển thị <span aria-hidden="true">*</span></label>
+          <input id="userDisplayName" name="displayName" type="text" maxlength="100" required autocomplete="name">
+        </div>
+        <div class="field">
+          <label for="userEmail">Email <span aria-hidden="true">*</span></label>
+          <input id="userEmail" name="email" type="email" maxlength="254" required autocomplete="off" spellcheck="false" autocapitalize="none">
+        </div>
+        <div class="field" data-password-field>
+          <label for="userPassword">Mật khẩu <span aria-hidden="true">*</span></label>
+          <input id="userPassword" name="password" type="password" minlength="8" maxlength="72" autocomplete="new-password" aria-describedby="userPasswordHint">
+          <small id="userPasswordHint">Từ 8 ký tự, tối đa 72 byte UTF-8.</small>
+        </div>
+        <p class="users-form-error" role="alert" data-editor-error hidden></p>
+        <div class="users-dialog-actions">
+          <button class="button users-button" type="button" data-close-dialog>Hủy</button>
+          <button class="button button-primary users-primary" type="submit" data-save-user>Thêm người dùng</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="users-dialog" id="userDetails" aria-labelledby="userDetailsTitle">
+      <div class="dialog-top">
+        <p class="eyebrow">THÔNG TIN TÀI KHOẢN</p>
+        <button class="icon-button" type="button" data-close-dialog aria-label="Đóng chi tiết người dùng">×</button>
+      </div>
+      <h2 id="userDetailsTitle">Chi tiết người dùng</h2>
+      <dl class="users-detail-grid">
+        <div class="users-detail-wide"><dt>ID</dt><dd data-detail="id"></dd></div>
+        <div><dt>Tên hiển thị</dt><dd data-detail="displayName"></dd></div>
+        <div><dt>Email</dt><dd data-detail="email"></dd></div>
+        <div><dt>Vai trò</dt><dd data-detail="role"></dd></div>
+        <div><dt>Trạng thái</dt><dd data-detail="status"></dd></div>
+        <div class="users-detail-wide"><dt>Ngày tạo</dt><dd data-detail="createdAt"></dd></div>
+      </dl>
+      <div class="users-dialog-actions">
+        <button class="button users-button" type="button" data-close-dialog>Đóng</button>
+        <button class="button button-primary users-primary" type="button" data-edit-from-details>Sửa thông tin</button>
+      </div>
+    </dialog>
+
+    <dialog class="users-dialog users-confirm-dialog" id="userStatusConfirm" aria-labelledby="userStatusTitle" aria-describedby="userStatusDescription">
+      <div class="dialog-top">
+        <p class="eyebrow">XÁC NHẬN THAO TÁC</p>
+        <button class="icon-button" type="button" data-close-dialog aria-label="Đóng xác nhận">×</button>
+      </div>
+      <h2 id="userStatusTitle">Khóa tài khoản</h2>
+      <p class="users-dialog-intro" id="userStatusDescription"></p>
+      <p class="users-form-error" role="alert" data-status-error hidden></p>
+      <div class="users-dialog-actions">
+        <button class="button users-button" type="button" data-close-dialog autofocus>Hủy</button>
+        <button class="button users-primary users-lock-button" type="button" data-confirm-status>Khóa tài khoản</button>
+      </div>
+    </dialog>
+    <div class="toast" role="status" aria-live="polite" data-toast hidden></div>
+  </body>
+</html>

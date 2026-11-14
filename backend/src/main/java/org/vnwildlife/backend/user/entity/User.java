@@ -67,6 +67,15 @@ public class User {
         return displayName;
     }
 
+    public void updateProfile(String displayName, String email) {
+        this.displayName = displayName;
+        this.email = email;
+    }
+
+    public void changeStatus(UserStatus status) {
+        this.status = status;
+    }
+
     public UserRole getRole() {
         return role;
     }

@@ -1,13 +1,125 @@
 package org.vnwildlife.backend;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContext;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.vnwildlife.backend.user.repository.UserRepository;
+import org.vnwildlife.backend.user.service.UserService;
+import org.vnwildlife.backend.auth.AdminPrincipal;
+import org.vnwildlife.backend.user.entity.User;
+import org.vnwildlife.backend.user.enums.UserRole;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+import jakarta.servlet.Filter;
 
-@SpringBootTest
+import java.util.Optional;
+import java.util.UUID;
+
+import javax.sql.DataSource;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import static org.hamcrest.Matchers.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+// Chỉ cô lập database trong test; không thay đổi cấu hình kết nối của ứng dụng thật.
+@SpringBootTest(properties = {
+        "spring.autoconfigure.exclude="
+                + "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration,"
+                + "org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration,"
+                + "org.springframework.boot.data.jpa.autoconfigure.DataJpaRepositoriesAutoConfiguration"
+})
 class BackendApplicationTests {
+
+    @Autowired
+    private ApplicationContext context;
+
+    @MockitoBean
+    private UserRepository userRepository;
+
+    // Module mới cũng dùng repository giả lập trong kiểm thử khởi động không có database.
+    @MockitoBean
+    private org.vnwildlife.backend.species.repository.SpeciesRepository speciesRepository;
+
+    private MockMvc mvc;
+    private User currentUser;
+
+    @BeforeEach
+    void setUp() {
+        // Render Thymeleaf và chạy bộ lọc bảo mật thật, repository vẫn được giả lập.
+        mvc = MockMvcBuilders.webAppContextSetup((WebApplicationContext) context)
+                .addFilters(context.getBean("springSecurityFilterChain", Filter.class)).build();
+        currentUser = new User("admin-page@example.com", "unused-test-hash", "Admin");
+        ReflectionTestUtils.setField(currentUser, "id", UUID.randomUUID());
+        ReflectionTestUtils.setField(currentUser, "role", UserRole.ADMIN);
+        when(userRepository.findById(currentUser.getId())).thenReturn(Optional.of(currentUser));
+    }
 
     @Test
     void contextLoads() {
+        assertNotNull(context.getBean(SecurityFilterChain.class));
+        assertNotNull(context.getBean(UserService.class));
+        // Bảo đảm test khởi động ứng dụng không có datasource để truy cập dữ liệu thật.
+        assertTrue(context.getBeansOfType(DataSource.class).isEmpty());
+    }
+
+    @Test
+    void rendersUsersPageWithCsrfNavigationAndAllowedActions() throws Exception {
+        mvc.perform(get("/admin/users").session(authenticatedSession()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("admin/users"))
+                .andExpect(content().string(allOf(
+                        containsString("data-current-user-id=\"" + currentUser.getId() + "\""),
+                        containsString("data-users-api=\"/api/admin/users\""),
+                        containsString("name=\"_csrf\" content=\""),
+                        containsString("href=\"/admin/users\""),
+                        containsString("aria-current=\"page\""),
+                        containsString("<strong>Người dùng</strong>"),
+                        containsString("Thêm người dùng"), containsString("Khóa tài khoản"),
+                        not(containsString("data-unavailable=\"Người dùng\"")),
+                        not(containsString("Xóa")))));
+        verify(userRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void protectsUsersPageAndPreservesDashboard() throws Exception {
+        mvc.perform(get("/admin/users").accept(org.springframework.http.MediaType.TEXT_HTML))
+                .andExpect(status().is3xxRedirection());
+        mvc.perform(get("/admin/dashboard").session(authenticatedSession()))
+                .andExpect(status().isOk()).andExpect(view().name("admin/dashboard"))
+                .andExpect(content().string(containsString("<strong>Tổng quan</strong>")));
+        ReflectionTestUtils.setField(currentUser, "role", UserRole.USER);
+        mvc.perform(get("/admin/users").session(authenticatedSession())).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void servesUsersAssets() throws Exception {
+        mvc.perform(get("/js/admin-users.js")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("_csrf_header")));
+        mvc.perform(get("/css/admin-users.css")).andExpect(status().isOk())
+                .andExpect(content().string(containsString(".users-dialog")));
+    }
+
+    private MockHttpSession authenticatedSession() {
+        AdminPrincipal principal = new AdminPrincipal(currentUser);
+        principal.eraseCredentials();
+        var securityContext = SecurityContextHolder.createEmptyContext();
+        securityContext.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
+                principal, null, principal.getAuthorities()));
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, securityContext);
+        return session;
     }
 
 }
