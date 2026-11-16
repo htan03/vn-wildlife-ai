@@ -1,0 +1,76 @@
+/* Chỉ áp dụng cho module Động vật; giữ màu, font và layout admin hiện có. */
+.species-page .species-heading { align-items: center; gap: 20px; }
+.species-page .species-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.species-page .species-button { min-height: 36px; padding: 8px 12px; font-size: 11px; border: 1px solid var(--line); }
+.species-page .species-button:not(.button-primary) { color: var(--green); background: var(--surface); }
+.species-page .species-button:hover:not(:disabled) { filter: brightness(.96); }
+.species-page .species-refresh { width: 36px; padding: 8px; }
+.species-page .species-filters { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; padding: 0 24px 22px; }
+.species-page .species-filters > div { display: grid; gap: 6px; }
+.species-page .species-search { flex: 1 1 280px; }
+.species-page input:not([type=checkbox]), .species-page select, .species-page textarea {
+  padding: 10px 11px; border: 1px solid var(--line); border-radius: var(--radius);
+  color: var(--ink); background: var(--surface); font: inherit; min-width: 0;
+}
+.species-page input[readonly] { background: #eef1e6; color: var(--muted); }
+.species-page textarea { width: 100%; resize: vertical; line-height: 1.7; }
+.species-page label, .species-page legend { font-size: 12px; }
+.species-page input:focus-visible, .species-page select:focus-visible, .species-page textarea:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.species-page .species-loading { margin: 0; padding: 14px 24px; color: var(--muted); }
+.species-page .species-table { min-width: 1050px; }
+.species-page .species-table td { font-size: 12px; }
+.species-page .species-name { display: block; font-weight: 700; }
+.species-page .species-group { display: block; color: var(--muted); margin-top: 5px; font-size: 11px; }
+.species-page .species-scientific { display: block; color: var(--muted); font-style: italic; margin-top: 5px; }
+.species-page .species-code { overflow-wrap: anywhere; max-width: 180px; }
+.species-page .species-thumb, .species-page .species-image-placeholder { width: 64px; height: 64px; object-fit: cover; border-radius: 5px; background: #edf1e6; }
+.species-page .species-image-placeholder { display: flex; align-items: center; justify-content: center; text-align: center; padding: 6px; color: var(--muted); font-size: 11px; }
+.species-page .species-table-actions { display: flex; flex-wrap: wrap; gap: 6px; min-width: 230px; }
+.species-page .species-table-actions .species-button { min-height: 30px; padding: 5px 8px; }
+.species-page .species-badge { display: inline-block; padding: 4px 8px; border: 1px solid #d0ddca; border-radius: 4px; background: #edf3e8; color: #365c3c; white-space: nowrap; font-size: 10px; }
+.species-page .species-badge-inactive { background: #faf0e9; border-color: #e4d0c3; color: #95563d; }
+.species-page .species-pagination { gap: 16px; flex-wrap: wrap; }
+.species-page .species-pagination select { padding: 5px 8px; }
+.species-page .species-empty { padding: 32px !important; text-align: center; color: var(--muted); }
+.species-page .species-retry { margin: 0 24px 20px; }
+.species-page .species-alert, .species-page .species-notice { padding: 13px 16px; margin: 0 0 20px; border: 1px solid #ddc9bd; background: #fbf0e9; color: #844a35; border-radius: var(--radius); white-space: pre-line; overflow-wrap: anywhere; }
+.species-page .species-notice { background: #edf3e8; color: #365c3c; border-color: #d0ddca; }
+.species-page .species-form > fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.species-page .species-form-section { padding: 24px; margin-bottom: 20px; }
+.species-page .species-form-section h2, .species-page .species-dialog h2 { margin: 0 0 20px; font-family: var(--serif); font-size: 25px; font-weight: 400; }
+.species-page .species-grid, .species-page .species-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+.species-page .species-field { display: grid; gap: 7px; align-content: start; min-width: 0; }
+.species-page .species-field small, .species-page .species-hint { color: var(--muted); font-size: 11px; line-height: 1.8; }
+.species-page .species-wide { grid-column: 1 / -1; }
+.species-page .species-hazards { border: 1px solid var(--line); padding: 14px; display: flex; gap: 18px; flex-wrap: wrap; }
+.species-page .species-hazards label { display: flex; gap: 5px; align-items: center; }
+.species-page .species-cover-editor { display: flex; align-items: center; gap: 20px; margin-bottom: 22px; flex-wrap: wrap; }
+.species-page .species-cover-preview { width: 110px; height: 110px; object-fit: cover; border-radius: 5px; }
+.species-page .species-form-actions { justify-content: flex-end; }
+.species-page .ql-toolbar.ql-snow, .species-page .ql-container.ql-snow { border-color: var(--line); background: var(--surface); }
+.species-page .ql-editor { min-height: 240px; font: 14px/1.8 var(--sans); }
+.species-page .ql-container { margin-top: -7px; }
+.species-page .species-wiki { line-height: 1.9; overflow-wrap: anywhere; }
+.species-page .species-wiki h2 { margin-top: 24px; }
+.species-page .species-wiki blockquote { border-left: 3px solid var(--green); padding-left: 16px; margin-left: 0; }
+.species-page .species-wiki a, .species-page .species-detail-grid a { color: var(--green); text-decoration: underline; }
+.species-page .species-detail-intro { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 26px; }
+.species-page .species-detail-cover { width: 220px; height: 220px; object-fit: cover; border-radius: 6px; }
+.species-page .species-detail-grid { margin: 0; }
+.species-page .species-detail-grid dt { margin-bottom: 7px; color: var(--muted); font-size: 11px; }
+.species-page .species-detail-grid dd { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+.species-page .species-detail-grid ul { margin: 0; padding-left: 18px; }
+.species-page .species-plain { white-space: pre-wrap; line-height: 1.8; }
+.species-page .species-summary { margin-bottom: 0; }
+.species-page .species-dialog { width: min(480px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 8px; padding: 26px; background: var(--surface); color: var(--ink); }
+.species-page .species-dialog::backdrop { background: #163c3273; }
+.species-page .species-dialog p { overflow-wrap: anywhere; line-height: 1.8; }
+.species-page .species-dialog .species-actions { justify-content: flex-end; }
+@media (max-width: 720px) {
+  .species-page .species-heading { flex-wrap: wrap; align-items: flex-start; }
+  .species-page .species-grid, .species-page .species-detail-grid, .species-page .species-detail-intro { grid-template-columns: 1fr; }
+  .species-page .species-form-section { padding: 18px; }
+  .species-page .species-filters { padding: 0 18px 18px; }
+  .species-page .species-filters .species-search { flex-basis: 100%; }
+  .species-page .species-cover-editor input { max-width: 100%; }
+}

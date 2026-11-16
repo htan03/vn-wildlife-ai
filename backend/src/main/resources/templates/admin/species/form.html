@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+  <head th:replace="~{admin/species/fragments :: head('Thêm / sửa động vật', true)}"></head>
+  <body class="dashboard-page species-page" data-species-page="form" th:attr="data-species-api=@{/api/admin/species},data-species-pages=@{/admin/species},data-context-path=@{/},data-species-id=${editing ? species.id : ''}">
+    <a href="#pageMain" class="skip-link">Đến nội dung chính</a>
+    <div th:replace="~{fragments/admin-ui :: sidebar('species')}"></div>
+    <button class="sidebar-backdrop" data-menu-close aria-label="Đóng menu" hidden></button>
+    <div class="workspace">
+      <div th:replace="~{fragments/admin-ui :: topbar}"></div>
+      <main class="page-main" id="pageMain">
+        <div th:replace="~{admin/species/fragments :: notices}"></div>
+        <section class="page-heading species-heading">
+          <div><p class="eyebrow">BIÊN SOẠN WIKI</p>
+            <h1 th:text="${editing ? 'Sửa thông tin động vật' : 'Thêm mục Wiki'}">Thêm mục Wiki</h1>
+            <p>Chỉ nhập thông tin có nguồn kiểm chứng; có thể lưu khi bài viết chưa đầy đủ.</p></div>
+          <a class="button species-button" th:href="@{/admin/species}">Về danh sách</a>
+        </section>
+        <!-- Thymeleaf điền dữ liệu bằng th:field; trình duyệt gửi form multipart trực tiếp về MVC controller.
+             th:action tự thêm CSRF token của Spring Security vào form POST. -->
+        <form class="species-form" data-species-form method="post" enctype="multipart/form-data"
+              th:action="${editing} ? @{/admin/species/{id}/edit(id=${species.id})} : @{/admin/species}"
+              th:object="${speciesForm}">
+          <div class="species-alert" th:if="${#fields.hasErrors('*')}" role="alert">
+            <p>Thông tin chưa hợp lệ. Vui lòng kiểm tra các trường bên dưới.</p>
+            <ul><li th:each="error : ${#fields.allErrors()}" th:text="${error}"></li></ul>
+          </div>
+          <fieldset data-editor-fields>
+            <section class="panel species-form-section">
+              <h2>Định danh và tên gọi</h2>
+              <div class="species-grid">
+              <div class="species-field"><label for="animalGroup">Nhóm động vật</label>
+                <select id="animalGroup" name="animalGroup" th:field="*{animalGroup}">
+                  <option value="UNKNOWN">Chưa phân loại</option>
+                  <option th:each="group : ${T(org.vnwildlife.backend.species.enums.AnimalGroup).values()}"
+                    th:if="${group.name() != 'UNKNOWN'}" th:value="${group.name()}" th:text="${group.label}"></option>
+                </select></div>
+              <div class="species-field"><label for="displayName">Tên tiếng Việt chính <span aria-hidden="true">*</span></label>
+                <input id="displayName" name="displayName" th:field="*{displayName}" type="text" maxlength="150" required></div>
+                <div class="species-field"><label for="modelClassCode">Mã lớp mô hình</label>
+                  <input id="modelClassCode" readonly th:value="${editing ? species.modelClassCode : ''}" placeholder="Chưa được mô hình hỗ trợ">
+                  <small>Mã đã gắn mô hình được giữ nguyên. Thêm mục Wiki không thêm lớp nhận diện.</small></div>
+              <div class="species-field"><label for="localNames">Tên địa phương / tên gọi khác</label>
+                <textarea id="localNames" name="localNames" th:field="*{localNames}" rows="3" aria-describedby="localNamesHint"></textarea>
+                <small id="localNamesHint">Mỗi tên một dòng, tối đa 30 tên; mỗi tên tối đa 150 ký tự.</small></div>
+              <div class="species-field"><label for="scientificName">Tên khoa học</label>
+                <input id="scientificName" name="scientificName" th:field="*{scientificName}" type="text" maxlength="255"></div>
+              </div>
+            </section>
+            <section class="panel species-form-section">
+              <h2>Ảnh và nội dung Wiki</h2>
+              <div class="species-cover-editor">
+                <img class="species-cover-preview" data-cover-preview alt="Ảnh đại diện hiện tại"
+                     th:src="${editing and species.coverImageUrl != null} ? @{${species.coverImageUrl}} : _"
+                     th:hidden="${!editing or species.coverImageUrl == null}">
+                <div class="species-field"><label for="coverImage">Ảnh đại diện</label>
+                  <input id="coverImage" name="coverImage" type="file" accept="image/jpeg,image/png">
+                  <small>JPG/PNG, tối đa 5 MB và 20 triệu điểm ảnh. Ảnh được lưu khi bấm Lưu.</small></div>
+              </div>
+              <div class="species-grid">
+              <div class="species-field species-wide"><label for="summary">Mô tả ngắn</label>
+                <textarea id="summary" name="summary" th:field="*{summary}" rows="3" maxlength="500" aria-describedby="summaryHint"></textarea>
+                <small id="summaryHint">Văn bản thuần, tối đa 500 ký tự.</small></div>
+                <div class="species-field species-wide"><label id="wikiEditorLabel">Bài Wiki</label>
+                  <!-- HTML được escape trong textarea; JavaScript chỉ nạp sang Quill sau khi khởi tạo. -->
+                  <textarea th:field="*{descriptionHtml}" data-wiki-html hidden></textarea>
+                  <div id="wikiEditor" aria-labelledby="wikiEditorLabel"></div>
+                  <small>Tiêu đề H2/H3, chữ đậm/nghiêng, danh sách và liên kết http/https. Ảnh upload riêng.</small></div>
+              <div class="species-field"><label for="identificationFeatures">Đặc điểm nhận biết</label>
+                <textarea id="identificationFeatures" name="identificationFeatures" th:field="*{identificationFeatures}" rows="3" maxlength="10000"></textarea>
+                </div>
+              <div class="species-field"><label for="habitat">Môi trường sống</label>
+                <textarea id="habitat" name="habitat" th:field="*{habitat}" rows="3" maxlength="10000"></textarea>
+                </div>
+              <div class="species-field species-wide"><label for="distributionText">Mô tả phân bố</label>
+                <textarea id="distributionText" name="distributionText" th:field="*{distributionText}" rows="3" maxlength="10000" aria-describedby="distributionTextHint"></textarea>
+                <small id="distributionTextHint">Không nhập tọa độ quan sát.</small></div>
+              </div>
+            </section>
+            <section class="panel species-form-section">
+              <h2>Bảo tồn và nguồn thông tin</h2><div class="species-grid">
+              <div class="species-field"><label for="conservationStatus">Mức bảo tồn</label><select id="conservationStatus" name="conservationStatus" th:field="*{conservationStatus}">
+                <option value="UNKNOWN">Chưa chuẩn hóa</option><option value="NE">NE – Chưa đánh giá</option><option value="DD">DD – Thiếu dữ liệu</option><option value="LC">LC – Ít quan tâm</option><option value="NT">NT – Sắp bị đe dọa</option><option value="VU">VU – Sắp nguy cấp</option><option value="EN">EN – Nguy cấp</option><option value="CR">CR – Cực kỳ nguy cấp</option><option value="EW">EW – Tuyệt chủng ngoài tự nhiên</option><option value="EX">EX – Tuyệt chủng</option></select></div>
+              <div class="species-field"><label for="conservationSource">Nguồn đánh giá mức bảo tồn</label>
+                <input id="conservationSource" name="conservationSource" th:field="*{conservationSource}" type="text" maxlength="1000"></div>
+              <div class="species-field"><label for="referenceSources">URL tham khảo</label>
+                <textarea id="referenceSources" name="referenceSources" th:field="*{referenceSources}" rows="3" aria-describedby="referenceSourcesHint"></textarea>
+                <small id="referenceSourcesHint">Mỗi URL http/https một dòng; tối đa 30 URL, mỗi URL tối đa 2.048 ký tự.</small></div>
+              </div>
+            </section>
+            <section class="panel species-form-section">
+              <h2>Nguy cơ và hướng dẫn an toàn</h2><div class="species-grid">
+              <div class="species-field"><label for="dangerStatus">Có nguy cơ gây hại</label><select id="dangerStatus" name="dangerStatus" th:field="*{dangerStatus}">
+                <option value="UNKNOWN">Chưa chuẩn hóa</option><option value="YES">Có</option><option value="NO">Không</option></select></div>
+                <fieldset class="species-hazards species-wide"><legend>Loại nguy cơ đã xác định</legend>
+                  <label><input type="checkbox" name="hazardTags" th:field="*{hazardTags}" value="BITE"> Cắn</label>
+                  <label><input type="checkbox" name="hazardTags" th:field="*{hazardTags}" value="SCRATCH"> Cào</label>
+                  <label><input type="checkbox" name="hazardTags" th:field="*{hazardTags}" value="VENOM"> Nọc độc</label>
+                  <label><input type="checkbox" name="hazardTags" th:field="*{hazardTags}" value="DEFENSIVE_ATTACK"> Tấn công tự vệ</label>
+                  <!-- Tag chưa được chọn chỉ có nghĩa chưa ghi nhận nguy cơ, không kết luận loài an toàn. -->
+                  <small class="species-hint">Chỉ chọn nguy cơ đã xác định. Chưa có tag không có nghĩa là an toàn.</small>
+                </fieldset>
+              <div class="species-field"><label for="dangerDescription">Giải thích nguy cơ và hoàn cảnh</label>
+                <textarea id="dangerDescription" name="dangerDescription" th:field="*{dangerDescription}" rows="3" maxlength="10000"></textarea>
+                </div>
+              <div class="species-field"><label for="safetyAdvice">Hướng dẫn an toàn</label>
+                <textarea id="safetyAdvice" name="safetyAdvice" th:field="*{safetyAdvice}" rows="3" maxlength="10000" aria-describedby="safetyAdviceHint"></textarea>
+                <small id="safetyAdviceHint">Văn bản thuần; không chỉ ghi hướng dẫn an toàn trong bài Wiki.</small></div>
+              </div>
+            </section>
+            <section class="panel species-form-section">
+              <h2>Trạng thái và quyền công bố vị trí</h2><div class="species-grid">
+              <div class="species-field"><label for="active">Trạng thái</label><select id="active" name="active" th:field="*{active}">
+                <option value="true">Đang hoạt động</option><option value="false">Ngừng hiển thị</option></select></div>
+              <div class="species-field"><label for="locationVisibility">Quyền công bố vị trí</label><select id="locationVisibility" name="locationVisibility" th:field="*{locationVisibility}">
+                <option value="ADMIN_ONLY">Chỉ quản trị viên</option><option value="PUBLIC">Công khai</option></select></div>
+                <p class="species-hint species-wide">Quyền công bố vị trí áp dụng cho quan sát sau này. Bài Wiki đang hoạt động vẫn được hiển thị cho người dùng.</p>
+              </div>
+            </section>
+            <div class="species-actions species-form-actions">
+              <a class="button species-button" th:href="@{/admin/species}">Hủy</a>
+              <button class="button button-primary species-button" type="submit" data-save-species>Lưu thông tin</button>
+            </div>
+          </fieldset>
+        </form>
+      </main>
+      <div th:replace="~{fragments/admin-ui :: footer}"></div>
+    </div>
+    
+  </body>
+</html>

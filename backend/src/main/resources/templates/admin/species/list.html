@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+  <head th:replace="~{admin/species/fragments :: head('Động vật', false)}"></head>
+  <body class="dashboard-page species-page" data-species-page="list" th:attr="data-species-api=@{/api/admin/species},data-species-pages=@{/admin/species},data-context-path=@{/}">
+    <a href="#pageMain" class="skip-link">Đến nội dung chính</a>
+    <div th:replace="~{fragments/admin-ui :: sidebar('species')}"></div>
+    <button class="sidebar-backdrop" data-menu-close aria-label="Đóng menu" hidden></button>
+    <div class="workspace">
+      <div th:replace="~{fragments/admin-ui :: topbar}"></div>
+      <main class="page-main" id="pageMain">
+        <div th:replace="~{admin/species/fragments :: notices}"></div>
+        <section class="page-heading species-heading">
+          <div><p class="eyebrow">DANH MỤC &amp; WIKI</p><h1>Động vật</h1>
+            <p>Quản lý tên gọi, bài Wiki và thông tin đã được kiểm chứng.</p></div>
+          <a class="button button-primary species-button" th:href="@{/admin/species/new}">+ Thêm mục Wiki</a>
+        </section>
+        <section class="panel">
+          <div class="panel-heading">
+            <div><p class="section-number">ĐỘNG VẬT / DANH SÁCH</p><h2>Danh mục động vật</h2>
+              <p>Thông tin chưa có được giữ ở trạng thái chưa chuẩn hóa.</p></div>
+            <span class="panel-count" th:text="${speciesPage.totalElements + ' mục'}">0 mục</span>
+          </div>
+          <!-- GET giữ bộ lọc trên URL: controller lấy dữ liệu và Thymeleaf render lại toàn bộ bảng. -->
+          <form id="speciesFilters" class="species-filters" method="get" th:action="@{/admin/species}" role="search">
+            <div class="species-search"><label for="speciesKeyword">Tên hoặc mã lớp</label>
+              <input id="speciesKeyword" name="keyword" th:value="${keyword}" type="search" maxlength="255" placeholder="Tên chính, tên địa phương, tên khoa học, mã lớp…"></div>
+            <div><label for="speciesAnimalGroup">Nhóm động vật</label>
+              <select id="speciesAnimalGroup" name="animalGroup">
+                <option value="">Tất cả nhóm</option>
+                <option th:each="group : ${T(org.vnwildlife.backend.species.enums.AnimalGroup).values()}"
+                  th:value="${group.name()}" th:text="${group.label}" th:selected="${animalGroupFilter == group}"></option>
+              </select></div>
+            <div><label for="speciesActive">Trạng thái</label>
+              <select id="speciesActive" name="active"><option value="">Tất cả</option>
+                <option value="true" th:selected="${activeFilter == true}">Đang hoạt động</option><option value="false" th:selected="${activeFilter == false}">Ngừng hiển thị</option></select></div>
+            <button class="button species-button" type="submit">Tìm kiếm</button>
+            <a class="button species-button species-refresh" th:href="@{/admin/species}" title="Đặt lại bộ lọc" aria-label="Đặt lại bộ lọc">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true">
+                <path d="M20 4v6h-6M20 10a8 8 0 1 0-2.3 7.7"></path></svg></a>
+          </form>
+          <div class="table-scroll">
+            <table class="observations-table species-table">
+              <caption class="sr-only">Danh mục động vật và thao tác quản trị</caption>
+              <thead><tr><th>ẢNH</th><th>TÊN ĐỘNG VẬT</th><th>MÃ LỚP MÔ HÌNH</th>
+                <th>BẢO TỒN</th><th>TRẠNG THÁI</th><th>THAO TÁC</th></tr></thead>
+              <!-- Mỗi DTO trong Page tạo thành một hàng; th:text tự escape văn bản người dùng nhập. -->
+              <tbody>
+                <tr th:if="${speciesPage.empty}"><td colspan="6" class="species-empty">Không có mục động vật phù hợp.</td></tr>
+                <tr th:each="item : ${speciesPage.content}">
+                  <td><img th:if="${item.coverImageUrl != null}" th:src="@{${item.coverImageUrl}}"
+                           th:alt="${item.displayName}" class="species-thumb" loading="lazy" data-list-cover>
+                    <div th:if="${item.coverImageUrl == null}" class="species-image-placeholder">Chưa có ảnh</div></td>
+                  <td><span class="species-name" th:text="${item.displayName}"></span>
+                    <span class="species-group" th:text="${item.animalGroup.label}"></span>
+                    <span class="species-scientific" th:if="${item.scientificName != null}" th:text="${item.scientificName}"></span></td>
+                  <td class="species-code" th:text="${item.modelClassCode != null ? item.modelClassCode : 'Chưa hỗ trợ'}"></td>
+                  <td th:text="${item.conservationStatus.name() == 'UNKNOWN' ? 'Chưa chuẩn hóa' : item.conservationStatus}"></td>
+                  <td><span class="species-badge" th:classappend="${!item.active ? 'species-badge-inactive' : ''}"
+                            th:text="${item.active ? 'Đang hoạt động' : 'Ngừng hiển thị'}"></span></td>
+                  <td><div class="species-table-actions">
+                    <a class="button species-button" th:href="@{/admin/species/{id}(id=${item.id})}">Xem</a>
+                    <a class="button species-button" th:href="@{/admin/species/{id}/edit(id=${item.id})}">Sửa</a>
+                    <button class="button species-button" type="button" data-toggle-active th:attr="data-id=${item.id}"
+                            th:text="${item.active ? 'Ngừng hiển thị' : 'Kích hoạt lại'}"></button>
+                  </div></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="table-footer species-pagination">
+            <span th:text="${speciesPage.totalElements == 0 ? 'Chưa có kết quả' : 'Hiển thị '
+              + (speciesPage.number * speciesPage.size + 1) + '–'
+              + (speciesPage.number * speciesPage.size + speciesPage.numberOfElements) + ' / ' + speciesPage.totalElements + ' mục'}"></span>
+            <div class="species-actions"><label for="speciesPageSize">Mỗi trang</label>
+              <select id="speciesPageSize" name="size" form="speciesFilters" data-page-size>
+                <option th:if="${speciesPage.size != 10 and speciesPage.size != 20 and speciesPage.size != 50 and speciesPage.size != 100}"
+                        th:value="${speciesPage.size}" th:text="${speciesPage.size}" selected></option>
+                <option th:each="pageSize : ${ {10,20,50,100} }" th:value="${pageSize}" th:text="${pageSize}"
+                        th:selected="${speciesPage.size == pageSize}"></option></select>
+              <button th:if="${speciesPage.first}" class="button species-button" type="button" disabled>Trước</button>
+              <a th:unless="${speciesPage.first}" class="button species-button"
+                 th:href="@{/admin/species(page=${speciesPage.number - 1},size=${speciesPage.size},keyword=${keyword},active=${activeFilter},animalGroup=${animalGroupFilter})}">Trước</a>
+              <span th:text="${'Trang ' + (speciesPage.totalPages == 0 ? 0 : speciesPage.number + 1) + ' / ' + speciesPage.totalPages}"></span>
+              <button th:if="${speciesPage.last}" class="button species-button" type="button" disabled>Sau</button>
+              <a th:unless="${speciesPage.last}" class="button species-button"
+                 th:href="@{/admin/species(page=${speciesPage.number + 1},size=${speciesPage.size},keyword=${keyword},active=${activeFilter},animalGroup=${animalGroupFilter})}">Sau</a>
+            </div>
+          </div>
+        </section>
+      </main>
+      <div th:replace="~{fragments/admin-ui :: footer}"></div>
+    </div>
+    <div th:replace="~{admin/species/fragments :: confirm}"></div>
+  </body>
+</html>

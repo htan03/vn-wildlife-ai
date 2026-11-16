@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<!-- Fragment dùng riêng cho các trang Species, tương tự phần JSP được include.
+     Fragment sidebar/topbar/footer chung của admin vẫn được các trang con tái sử dụng. -->
+<head th:fragment="head(title, editor)">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light">
+  <!-- Spring Security tạo token; JavaScript đọc để gửi kèm các request POST/PUT/PATCH. -->
+  <meta name="_csrf" th:content="${_csrf.token}">
+  <meta name="_csrf_header" th:content="${_csrf.headerName}">
+  <title th:text="${title + ' · VN Wildlife'}">Động vật · VN Wildlife</title>
+  <link rel="stylesheet" th:href="@{/css/admin.css}">
+  <link th:if="${editor}" rel="stylesheet" th:href="@{/css/vendor/quill-2.0.3/quill.snow.css}">
+  <link rel="stylesheet" th:href="@{/css/admin-species.css}">
+  <script defer th:src="@{/js/admin-ui.js}"></script>
+  <script th:if="${editor}" defer th:src="@{/js/vendor/quill-2.0.3/quill.js}"></script>
+  <script defer th:src="@{/js/admin-species.js}"></script>
+</head>
+<body>
+<div th:fragment="notices">
+  <noscript><p class="species-alert">Bật JavaScript để dùng trình soạn thảo Wiki và hộp thoại đổi trạng thái.</p></noscript>
+  <p class="species-alert" role="alert" data-species-error th:text="${errorMessage}" th:hidden="${errorMessage == null}"></p>
+  <a data-login-again th:href="@{/admin/login}" hidden>Đăng nhập lại</a>
+  <p class="species-notice" role="status" data-species-message th:text="${successMessage}" th:hidden="${successMessage == null}"></p>
+</div>
+<dialog th:fragment="confirm" class="species-dialog" data-active-dialog aria-labelledby="speciesActiveTitle">
+  <h2 id="speciesActiveTitle">Xác nhận trạng thái</h2>
+  <p data-active-description></p>
+  <p class="species-alert" data-active-error role="alert" hidden></p>
+  <div class="species-actions">
+    <button type="button" class="button species-button" data-active-cancel autofocus>Hủy</button>
+    <button type="button" class="button button-primary species-button" data-active-confirm>Xác nhận</button>
+  </div>
+</dialog>
+</body>
+</html>

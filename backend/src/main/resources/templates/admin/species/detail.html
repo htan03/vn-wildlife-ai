@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+  <head th:replace="~{admin/species/fragments :: head('Chi tiết động vật', false)}"></head>
+  <body class="dashboard-page species-page" data-species-page="detail" th:attr="data-species-api=@{/api/admin/species},data-species-pages=@{/admin/species},data-context-path=@{/},data-species-id=${species.id}">
+    <a href="#pageMain" class="skip-link">Đến nội dung chính</a>
+    <div th:replace="~{fragments/admin-ui :: sidebar('species')}"></div>
+    <button class="sidebar-backdrop" data-menu-close aria-label="Đóng menu" hidden></button>
+    <div class="workspace">
+      <div th:replace="~{fragments/admin-ui :: topbar}"></div>
+      <main class="page-main" id="pageMain">
+        <div th:replace="~{admin/species/fragments :: notices}"></div>
+        <section class="page-heading species-heading">
+          <div><p class="eyebrow">DANH MỤC &amp; WIKI</p><h1 th:text="${species.displayName}">Tên động vật</h1>
+            <p th:text="${species.scientificName != null ? species.scientificName : 'Tên khoa học chưa chuẩn hóa'}"></p></div>
+          <div class="species-actions">
+            <a class="button species-button" th:href="@{/admin/species}">Về danh sách</a>
+            <a class="button button-primary species-button" th:href="@{/admin/species/{id}/edit(id=${species.id})}">Sửa thông tin</a>
+            <button class="button species-button" type="button" data-toggle-active
+              th:attr="data-id=${species.id}" th:text="${species.active ? 'Ngừng hiển thị' : 'Kích hoạt lại'}"></button>
+          </div>
+        </section>
+        <section class="panel species-form-section">
+          <div class="species-detail-intro">
+            <img th:if="${species.coverImageUrl != null}" class="species-detail-cover"
+              th:src="@{${species.coverImageUrl}}" th:alt="${species.displayName}">
+            <div th:unless="${species.coverImageUrl != null}" class="species-image-placeholder species-detail-cover">Chưa có ảnh</div>
+            <dl class="species-detail-grid">
+              <div><dt>Nhóm động vật</dt><dd th:text="${species.animalGroup.label}"></dd></div>
+              <div><dt>Mã lớp mô hình</dt><dd class="species-plain" th:text="${species.modelClassCode != null ? species.modelClassCode : 'Chưa chuẩn hóa'}"></dd></div>
+              <div><dt>Trạng thái</dt><dd th:text="${species.active ? 'Đang hoạt động' : 'Ngừng hiển thị'}"></dd></div>
+              <div><dt>Tên gọi khác</dt><dd>
+                <span th:if="${species.localNames.isEmpty()}">Chưa chuẩn hóa</span>
+                <ul th:unless="${species.localNames.isEmpty()}"><li th:each="name : ${species.localNames}" th:text="${name}"></li></ul></dd></div>
+              <div><dt>Quyền công bố vị trí</dt><dd th:text="${species.locationVisibility.name() == 'PUBLIC' ? 'Công khai' : 'Chỉ quản trị viên'}"></dd></div>
+              <div><dt>Ngày tạo</dt><dd class="species-plain" th:text="${species.createdAt != null ? species.createdAt : 'Chưa chuẩn hóa'}"></dd></div>
+              <div><dt>Cập nhật lúc</dt><dd class="species-plain" th:text="${species.updatedAt != null ? species.updatedAt : 'Chưa chuẩn hóa'}"></dd></div>
+            </dl>
+          </div>
+          <p class="species-plain species-summary" th:text="${species.summary != null ? species.summary : 'Chưa có mô tả ngắn'}"></p>
+        </section>
+        <section class="panel species-form-section">
+          <h2>Bài Wiki</h2>
+          <!-- SpeciesService luôn sanitize trước khi DTO được đưa vào th:utext. -->
+          <article class="species-wiki" th:if="${species.descriptionHtml != null}" th:utext="${species.descriptionHtml}"></article>
+          <p th:unless="${species.descriptionHtml != null}" class="species-hint">Bài Wiki đang được bổ sung.</p>
+          <dl class="species-detail-grid">
+            <div><dt>Đặc điểm nhận biết</dt><dd class="species-plain" th:text="${species.identificationFeatures != null ? species.identificationFeatures : 'Chưa chuẩn hóa'}"></dd></div>
+            <div><dt>Môi trường sống</dt><dd class="species-plain" th:text="${species.habitat != null ? species.habitat : 'Chưa chuẩn hóa'}"></dd></div>
+            <div><dt>Mô tả phân bố</dt><dd class="species-plain" th:text="${species.distributionText != null ? species.distributionText : 'Chưa chuẩn hóa'}"></dd></div>
+          </dl>
+        </section>
+        <section class="panel species-form-section">
+          <h2>Bảo tồn và nguồn thông tin</h2><dl class="species-detail-grid">
+            <div><dt>Mức bảo tồn</dt><dd th:text="${species.conservationStatus.name() == 'UNKNOWN' ? 'Chưa chuẩn hóa' : species.conservationStatus}"></dd></div>
+            <div><dt>Nguồn đánh giá</dt><dd class="species-plain" th:text="${species.conservationSource != null ? species.conservationSource : 'Chưa chuẩn hóa'}"></dd></div>
+            <div><dt>URL tham khảo</dt><dd>
+              <span th:if="${species.referenceSources.isEmpty()}">Chưa chuẩn hóa</span>
+              <ul th:unless="${species.referenceSources.isEmpty()}"><li th:each="source : ${species.referenceSources}">
+                <a th:href="${source}" th:text="${source}" target="_blank" rel="noopener noreferrer nofollow"></a></li></ul></dd></div>
+          </dl>
+        </section>
+        <section class="panel species-form-section">
+          <h2>Nguy cơ và hướng dẫn an toàn</h2><dl class="species-detail-grid">
+            <div><dt>Có nguy cơ gây hại</dt><dd th:text="${species.dangerStatus.name() == 'UNKNOWN' ? 'Chưa chuẩn hóa' : (species.dangerStatus.name() == 'YES' ? 'Có' : 'Không')}"></dd></div>
+            <div><dt>Loại nguy cơ</dt><dd>
+              <span th:if="${species.hazardTags.isEmpty()}">Chưa chuẩn hóa</span>
+              <ul th:unless="${species.hazardTags.isEmpty()}"><li th:each="tag : ${species.hazardTags}"
+                th:text="${tag.name() == 'BITE' ? 'Cắn' : (tag.name() == 'SCRATCH' ? 'Cào' : (tag.name() == 'VENOM' ? 'Nọc độc' : 'Tấn công tự vệ'))}"></li></ul></dd></div>
+            <div><dt>Giải thích nguy cơ</dt><dd class="species-plain" th:text="${species.dangerDescription != null ? species.dangerDescription : 'Chưa chuẩn hóa'}"></dd></div>
+            <div><dt>Hướng dẫn an toàn</dt><dd class="species-plain" th:text="${species.safetyAdvice != null ? species.safetyAdvice : 'Chưa chuẩn hóa'}"></dd></div>
+          </dl>
+        </section>
+      </main>
+      <div th:replace="~{fragments/admin-ui :: footer}"></div>
+    </div>
+    <div th:replace="~{admin/species/fragments :: confirm}"></div>
+  </body>
+</html>
