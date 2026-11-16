@@ -31,3 +31,6 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# Ảnh động vật được tải lên khi ứng dụng chạy
+/uploads/
