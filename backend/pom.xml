@@ -82,6 +82,12 @@
             <artifactId>spring-boot-starter-security</artifactId>
         </dependency>
 
+        <!-- Dùng bộ ký và xác minh JWT của Spring Security; phiên bản do Spring Boot hiện tại quản lý. -->
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-oauth2-jose</artifactId>
+        </dependency>
+
     </dependencies>
     <build>
         <plugins>

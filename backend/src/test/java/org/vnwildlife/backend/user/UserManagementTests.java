@@ -31,7 +31,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
-import org.vnwildlife.backend.auth.AdminPrincipal;
+import org.vnwildlife.backend.auth.UserPrincipal;
 import org.vnwildlife.backend.auth.AdminUserDetailsService;
 import org.vnwildlife.backend.config.SecurityConfig;
 import org.vnwildlife.backend.user.controller.UserController;
@@ -368,7 +368,7 @@ class UserManagementTests {
     }
 
     private MockHttpSession sessionFor(User account) {
-        AdminPrincipal principal = new AdminPrincipal(account);
+        UserPrincipal principal = new UserPrincipal(account);
         principal.eraseCredentials();
         SecurityContext securityContext = SecurityContextHolder.createEmptyContext();
         securityContext.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(

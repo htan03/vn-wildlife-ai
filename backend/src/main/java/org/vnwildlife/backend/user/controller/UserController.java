@@ -4,7 +4,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
-import org.vnwildlife.backend.auth.AdminPrincipal;
+import org.vnwildlife.backend.auth.UserPrincipal;
 import org.vnwildlife.backend.user.dto.CreateUserRequest;
 import org.vnwildlife.backend.user.dto.UpdateUserRequest;
 import org.vnwildlife.backend.user.dto.UserResponse;
@@ -52,7 +52,7 @@ public class UserController {
     }
 
     @PatchMapping("/{id}/block")
-    public UserResponse block(@PathVariable UUID id, @AuthenticationPrincipal AdminPrincipal principal) {
+    public UserResponse block(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal principal) {
         return userService.block(id, principal.getId());
     }
 

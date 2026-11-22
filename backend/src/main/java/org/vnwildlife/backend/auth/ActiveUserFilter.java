@@ -31,7 +31,7 @@ public class ActiveUserFilter extends OncePerRequestFilter {
                 && !(authentication instanceof AnonymousAuthenticationToken)) {
             // UUID không đổi khi admin sửa email, nên vẫn kiểm tra đúng tài khoản của phiên.
             // Phiên cũ chưa chứa UUID phải đăng nhập lại để xác định tài khoản an toàn.
-            User currentUser = authentication.getPrincipal() instanceof AdminPrincipal principal
+            User currentUser = authentication.getPrincipal() instanceof UserPrincipal principal
                     ? userRepository.findById(principal.getId()).orElse(null) : null;
             if (currentUser == null || currentUser.getStatus() != UserStatus.ACTIVE) {
                 new SecurityContextLogoutHandler()  .logout(request, response, authentication);
@@ -45,7 +45,7 @@ public class ActiveUserFilter extends OncePerRequestFilter {
                 return;
             }
             // Làm mới email và quyền từ database, không lưu lại mật khẩu băm trong phiên.
-            AdminPrincipal principal = new AdminPrincipal(currentUser);
+            UserPrincipal principal = new UserPrincipal(currentUser);
             principal.eraseCredentials();
             UsernamePasswordAuthenticationToken refreshed = UsernamePasswordAuthenticationToken.authenticated(
                     principal, null, principal.getAuthorities());

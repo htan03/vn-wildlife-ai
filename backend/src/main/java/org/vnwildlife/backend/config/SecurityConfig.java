@@ -54,9 +54,15 @@ public class SecurityConfig {
                         }, request -> request.getRequestURI().startsWith(request.getContextPath() + "/api/"))
                         .accessDeniedHandler((request, response, exception) -> {
                             if (request.getRequestURI().startsWith(request.getContextPath() + "/api/")) {
-                                response.setStatus(403);
+                                String path = request.getRequestURI().substring(request.getContextPath().length());
+                                var authentication = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+                                boolean submissionAnonymous = (path.equals("/api/submissions") || path.startsWith("/api/me/submissions"))
+                                        && (authentication == null || authentication instanceof org.springframework.security.authentication.AnonymousAuthenticationToken);
+                                // POST thiếu cả phiên đăng nhập và CSRF vẫn trả 401 cho API đóng góp.
+                                response.setStatus(submissionAnonymous ? 401 : 403);
                                 response.setContentType("application/problem+json;charset=UTF-8");
-                                response.getWriter().write("{\"status\":403,\"detail\":\"Không đủ quyền hoặc CSRF không hợp lệ\"}");
+                                response.getWriter().write(submissionAnonymous ? "{\"status\":401,\"detail\":\"Vui lòng đăng nhập\"}"
+                                        : "{\"status\":403,\"detail\":\"Không đủ quyền hoặc CSRF không hợp lệ\"}");
                             } else {
                                 response.sendError(403);
                             }
@@ -75,6 +81,9 @@ public class SecurityConfig {
                         // Chỉ công khai API đọc danh mục và ảnh; thao tác ghi vẫn cần ADMIN và CSRF.
                         .requestMatchers(HttpMethod.GET, "/api/species", "/api/species/**",
                                 "/media/species/**").permitAll()
+
+                        // Đóng góp và ảnh luôn cần phiên xác thực; quyền sở hữu được kiểm tra tiếp trong service.
+                        .requestMatchers("/api/submissions", "/api/me/submissions", "/api/me/submissions/**").authenticated()
 
                         .requestMatchers(
                                 "/admin/**",

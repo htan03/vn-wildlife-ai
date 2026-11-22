@@ -5,10 +5,10 @@ import org.springframework.security.core.userdetails.User;
 
 import java.util.UUID;
 
-public class AdminPrincipal extends User {
+public class UserPrincipal extends User {
     private final UUID id;
 
-    public AdminPrincipal(org.vnwildlife.backend.user.entity.User user) {
+    public UserPrincipal(org.vnwildlife.backend.user.entity.User user) {
         super(user.getEmail(), user.getPasswordHash(),
                 AuthorityUtils.createAuthorityList("ROLE_" + user.getRole().name()));
         this.id = user.getId();

@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 
 import java.security.Principal;
-import org.vnwildlife.backend.auth.AdminPrincipal;
+import org.vnwildlife.backend.auth.UserPrincipal;
 
 @Controller
 @RequestMapping("/admin")
@@ -26,7 +26,7 @@ public class AdminPageController {
     }
 
     @GetMapping("/users")
-    public String users(Model model, @AuthenticationPrincipal AdminPrincipal principal) {
+    public String users(Model model, @AuthenticationPrincipal UserPrincipal principal) {
         model.addAttribute("email", principal.getUsername());
         model.addAttribute("currentUserId", principal.getId());
         model.addAttribute("pageTitle", "Người dùng");
