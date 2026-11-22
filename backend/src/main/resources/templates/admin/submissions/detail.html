@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/submissions/fragments :: head('Chi tiết đóng góp')}"></head>
+<body class="dashboard-page submission-page">
+  <a href="#pageMain" class="skip-link">Đến nội dung chính</a>
+  <div th:replace="~{fragments/admin-ui :: sidebar('submissions')}"></div>
+  <button class="sidebar-backdrop" data-menu-close aria-label="Đóng menu" hidden></button>
+  <div class="workspace">
+    <div th:replace="~{fragments/admin-ui :: topbar}"></div>
+    <main class="page-main" id="pageMain">
+      <section class="page-heading">
+        <div><p class="eyebrow">ĐÓNG GÓP / CHI TIẾT</p><h1 th:text="${item.submission.predictedSpeciesName}">Chi tiết đóng góp</h1>
+          <p>Dự đoán AI — chưa xác nhận</p></div>
+        <a class="button submission-button" th:href="@{/admin/submissions}">Về hàng chờ</a>
+      </section>
+      <section class="panel submission-detail">
+        <img class="submission-photo" th:src="@{${item.submission.imageUrl}}" alt="Ảnh đóng góp cần kiểm chứng">
+        <dl class="submission-fields">
+          <div><dt>Người gửi</dt><dd th:text="${item.userDisplayName}"></dd></div>
+          <div><dt>Email</dt><dd th:text="${item.userEmail}"></dd></div>
+          <div><dt>Loài AI dự đoán</dt><dd th:text="${item.submission.predictedSpeciesName}"></dd></div>
+          <div><dt>Confidence tham khảo</dt><dd th:text="${#numbers.formatDecimal(item.submission.confidence * 100, 1, 1) + '%'}"></dd></div>
+          <div><dt>Phiên bản mô hình</dt><dd th:text="${item.submission.modelVersion}"></dd></div>
+          <div><dt>Trạng thái</dt><dd th:text="${item.submission.status}"></dd></div>
+          <div><dt>Thời điểm chụp</dt><dd th:text="${item.submission.capturedAt}"></dd></div>
+          <div><dt>Thời điểm gửi lên server</dt><dd th:text="${item.submission.submittedAt}"></dd></div>
+        </dl>
+      </section>
+      <section class="panel submission-location">
+        <h2>Vị trí riêng tư</h2>
+        <!-- Trang này chỉ dành ADMIN; DTO người dùng không có các thuộc tính vị trí dưới đây. -->
+        <p th:if="${item.location == null}">Đóng góp không kèm vị trí GPS.</p>
+        <dl class="submission-fields" th:if="${item.location != null}">
+          <div><dt>Vĩ độ</dt><dd th:text="${item.location.latitude}"></dd></div>
+          <div><dt>Kinh độ</dt><dd th:text="${item.location.longitude}"></dd></div>
+          <div><dt>Độ chính xác GPS</dt><dd th:text="${item.location.accuracyMeters == null ? 'Chưa cung cấp' : item.location.accuracyMeters + ' m'}"></dd></div>
+          <div><dt>Thời điểm lấy vị trí</dt><dd th:text="${item.location.recordedAt}"></dd></div>
+        </dl>
+      </section>
+    </main>
+    <div th:replace="~{fragments/admin-ui :: footer}"></div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,262 @@
+package org.vnwildlife.backend.submission;
+
+import jakarta.servlet.Filter;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.*;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.test.context.*;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.test.web.servlet.*;
+import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+import org.vnwildlife.backend.auth.UserPrincipal;
+import org.vnwildlife.backend.auth.service.JwtTokenService;
+import org.vnwildlife.backend.species.entity.Species;
+import org.vnwildlife.backend.species.repository.SpeciesRepository;
+import org.vnwildlife.backend.submission.dto.*;
+import org.vnwildlife.backend.submission.repository.*;
+import org.vnwildlife.backend.submission.service.*;
+import org.vnwildlife.backend.user.entity.User;
+import org.vnwildlife.backend.user.enums.*;
+import org.vnwildlife.backend.user.repository.UserRepository;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import javax.imageio.ImageIO;
+import javax.sql.DataSource;
+import java.awt.image.BufferedImage;
+import java.io.*;
+import java.math.BigDecimal;
+import java.nio.file.*;
+import java.time.Instant;
+import java.util.*;
+import java.util.concurrent.*;
+import static org.hamcrest.Matchers.*;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+// Toàn bộ repository và transaction chạy thật trên H2 riêng, không dùng database/ảnh của người dùng.
+@SpringBootTest(properties = {
+        "spring.datasource.url=jdbc:h2:mem:submission_tests;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
+        "spring.datasource.driver-class-name=org.h2.Driver", "spring.datasource.username=sa", "spring.datasource.password=",
+        "spring.jpa.database-platform=org.hibernate.dialect.H2Dialect", "spring.jpa.hibernate.ddl-auto=validate",
+        "spring.sql.init.mode=always", "spring.sql.init.encoding=UTF-8",
+        "spring.sql.init.schema-locations=classpath:species-test-users.sql,classpath:db/manual/001_species_schema.sql,classpath:db/manual/004_submission_schema.sql",
+        "spring.jpa.open-in-view=false", "spring.jpa.show-sql=false", "logging.level.org.hibernate.SQL=WARN"
+})
+class SubmissionManagementTests {
+    @TempDir static Path imageDirectory;
+    @DynamicPropertySource static void images(DynamicPropertyRegistry registry) {
+        registry.add("app.submissions.image-directory", () -> imageDirectory.toString());
+    }
+    @Autowired WebApplicationContext context;
+    @Autowired DataSource dataSource;
+    @Autowired UserRepository users;
+    @Autowired SpeciesRepository species;
+    @Autowired SubmissionRepository submissions;
+    @Autowired SubmissionService service;
+    @Autowired JwtTokenService tokens;
+    @MockitoSpyBean SubmissionLocationRepository locations;
+    @MockitoSpyBean SubmissionImageStorage images;
+    private final JsonMapper json = JsonMapper.builder().build();
+    private MockMvc mvc;
+    private User owner, other, admin;
+    private Species predicted;
+    private MockHttpSession ownerSession, otherSession, adminSession;
+    private byte[] imageBytes;
+
+    @BeforeEach void setUp() throws Exception {
+        try (var connection = dataSource.getConnection()) {
+            assertTrue(connection.getMetaData().getURL().startsWith("jdbc:h2:mem:submission_tests"));
+        }
+        locations.deleteAll(); submissions.deleteAll(); users.deleteAll(); species.deleteAll();
+        try (var files = Files.list(imageDirectory)) { for (Path path : files.toList()) Files.delete(path); }
+        owner = account("owner@example.test", UserRole.USER);
+        other = account("other@example.test", UserRole.USER);
+        admin = account("admin@example.test", UserRole.ADMIN);
+        predicted = new Species("Loài AI dự đoán");
+        ReflectionTestUtils.setField(predicted, "modelClassCode", "Exact_Model_Code");
+        predicted = species.saveAndFlush(predicted);
+        ownerSession = session(owner); otherSession = session(other); adminSession = session(admin);
+        mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(context.getBean("springSecurityFilterChain", Filter.class)).build();
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(8, 4, BufferedImage.TYPE_INT_RGB), "png", output);
+        imageBytes = output.toByteArray();
+    }
+
+    @Test void acceptsWithAndWithoutGpsAndKeepsPrivateDataOutOfUserResponses() throws Exception {
+        Map<String,Object> body = metadata(UUID.randomUUID());
+        body.put("location", Map.of("latitude", new BigDecimal("10.75"), "longitude", new BigDecimal("106.67"),
+                "recordedAt", "2025-01-01T00:00:01Z"));
+        JsonNode created = send(body, imageBytes, ownerSession, 201);
+        assertEquals("PENDING_REVIEW", created.get("status").asText());
+        assertTrue(created.get("confirmedSpeciesId").isNull());
+        assertEquals("2025-01-01T00:00:00Z", created.get("capturedAt").asText());
+        assertTrue(Instant.parse(created.get("submittedAt").asText()).isAfter(Instant.parse(created.get("capturedAt").asText())));
+        UUID id = UUID.fromString(created.get("id").asText());
+        var location = locations.findById(id).orElseThrow();
+        assertEquals(10.75, location.getLatitude()); assertNull(location.getAccuracyMeters());
+        assertEquals(Instant.parse("2025-01-01T00:00:01Z"), location.getRecordedAt());
+        for (String name : List.of("latitude", "longitude", "accuracyMeters", "location", "imageKey", "imageSha256", "metadataSha256", "user")) {
+            assertFalse(created.has(name), name);
+        }
+        mvc.perform(get(created.get("imageUrl").asText()).header("Authorization", bearer(owner))).andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.IMAGE_PNG)).andExpect(header().string("Cache-Control", "private, no-store"));
+        JsonNode noGps = send(metadata(UUID.randomUUID()), imageBytes, ownerSession, 201);
+        assertFalse(locations.existsById(UUID.fromString(noGps.get("id").asText())));
+        assertEquals(2, submissions.count()); assertEquals(1, locations.count());
+    }
+
+    @Test void rejectsLowConfidenceInvalidSpeciesInvalidMetadataAndFiles() throws Exception {
+        Map<String,Object> body = metadata(UUID.randomUUID());
+        body.put("confidence", new BigDecimal("0.699999")); send(body, imageBytes, ownerSession, 400);
+        body.put("confidence", new BigDecimal("0.70")); body.put("modelClassCode", "unknown"); send(body, imageBytes, ownerSession, 400);
+        body.put("modelClassCode", "Exact_Model_Code"); body.put("modelVersion", " "); send(body, imageBytes, ownerSession, 400);
+        body.put("modelVersion", "v1"); body.put("location", Map.of("latitude", 91, "longitude", 1, "recordedAt", "2025-01-01T00:00:00Z"));
+        send(body, imageBytes, ownerSession, 400);
+        body.remove("location"); body.put("userId", other.getId()); send(body, imageBytes, ownerSession, 400);
+        body.remove("userId"); send(body, new byte[]{1,2,3}, ownerSession, 400);
+        send(body, new byte[(int)SubmissionImageStorage.MAX_BYTES + 1], ownerSession, 413);
+        body.put("location", Map.of("latitude", 1, "longitude", 1, "accuracyMeters", new BigDecimal("1E+400"), "recordedAt", "2025-01-01T00:00:00Z"));
+        send(body, imageBytes, ownerSession, 400);
+        assertEquals(0, submissions.count()); assertEquals(0, fileCount());
+        predicted.changeActive(false); species.saveAndFlush(predicted);
+        send(metadata(UUID.randomUUID()), imageBytes, ownerSession, 400);
+    }
+
+    @Test void replaysNumericAndTimestampEquivalentsAndConflictsOnDifferentContent() throws Exception {
+        Map<String,Object> body = metadata(UUID.randomUUID());
+        body.put("capturedAt", "2025-01-01T00:00:00.123456789Z");
+        body.put("location", Map.of("latitude", new BigDecimal("10.750"), "longitude", new BigDecimal("106.670"),
+                "accuracyMeters", new BigDecimal("5.0"), "recordedAt", "2025-01-01T00:00:01.123456789Z"));
+        JsonNode first = send(body, imageBytes, ownerSession, 201);
+        body.put("confidence", new BigDecimal("0.870"));
+        body.put("capturedAt", "2025-01-01T08:00:00.123456789+08:00");
+        body.put("location", Map.of("latitude", new BigDecimal("10.75"), "longitude", new BigDecimal("106.67"),
+                "accuracyMeters", new BigDecimal("5.00"), "recordedAt", "2025-01-01T00:00:01.123456789Z"));
+        assertEquals(first.get("id"), send(body, imageBytes, ownerSession, 200).get("id"));
+        assertEquals(1, submissions.count()); assertEquals(1, fileCount());
+        byte[] changed = Arrays.copyOf(imageBytes, imageBytes.length + 1); // File gốc khác, ảnh giải mã vẫn giống.
+        send(body, changed, ownerSession, 409);
+        body.put("confidence", new BigDecimal("0.88")); send(body, imageBytes, ownerSession, 409);
+        body.put("confidence", new BigDecimal("0.87")); body.remove("location"); send(body, imageBytes, ownerSession, 409);
+        assertEquals(1, submissions.count()); assertEquals(1, fileCount());
+        // Cùng hash và client ID vẫn hợp lệ cho tài khoản khác, không unique hash toàn hệ thống.
+        send(body, imageBytes, otherSession, 201);
+        assertEquals(2, submissions.count());
+    }
+
+    @Test void concurrentRetriesUseOneRowAndOnlyKeepWinningFile() throws Exception {
+        CyclicBarrier barrier = new CyclicBarrier(2);
+        doAnswer(invocation -> {
+            String key = (String) invocation.callRealMethod();
+            barrier.await(15, TimeUnit.SECONDS);
+            return key;
+        }).when(images).store(any());
+        CreateSubmissionRequest request = new CreateSubmissionRequest(UUID.randomUUID(), Instant.parse("2025-01-01T00:00:00Z"),
+                "v1", "Exact_Model_Code", new BigDecimal("0.87"), null);
+        try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+            Callable<SubmissionService.CreationResult> create = () -> service.createWithResult(owner.getId(), request,
+                    new MockMultipartFile("image", "test.png", "image/png", imageBytes));
+            Future<SubmissionService.CreationResult> left = executor.submit(create), right = executor.submit(create);
+            var first = left.get(25, TimeUnit.SECONDS); var second = right.get(25, TimeUnit.SECONDS);
+            assertEquals(first.submission().id(), second.submission().id());
+            assertNotEquals(first.created(), second.created());
+        }
+        assertEquals(1, submissions.count()); assertEquals(1, fileCount());
+    }
+
+    @Test void rollsBackSubmissionAndCleansNewFileWhenLocationFails() throws Exception {
+        doThrow(new org.springframework.dao.DataIntegrityViolationException("forced test failure"))
+                .when(locations).saveAndFlush(any());
+        Map<String,Object> body = metadata(UUID.randomUUID());
+        body.put("location", Map.of("latitude", 1, "longitude", 2, "recordedAt", "2025-01-01T00:00:00Z"));
+        send(body, imageBytes, ownerSession, 500);
+        assertEquals(0, submissions.count()); assertEquals(0, locations.count()); assertEquals(0, fileCount());
+    }
+
+    @Test void enforcesJwtOwnershipAdminSessionsAndActiveAccount() throws Exception {
+        String id = send(metadata(UUID.randomUUID()), imageBytes, ownerSession, 201).get("id").asText();
+        for (String suffix : List.of("", "/image")) {
+            mvc.perform(get("/api/me/submissions/"+id+suffix).header("Authorization", bearer(other))).andExpect(status().isNotFound());
+            mvc.perform(get("/api/me/submissions/"+id+suffix)).andExpect(status().isUnauthorized());
+            mvc.perform(get("/api/admin/submissions/"+id+suffix).session(ownerSession)).andExpect(status().isForbidden());
+            mvc.perform(get("/api/admin/submissions/"+id+suffix).session(adminSession)).andExpect(status().isOk());
+        }
+        mvc.perform(get("/api/admin/submissions/pending").session(ownerSession)).andExpect(status().isForbidden());
+        mvc.perform(get("/admin/submissions").session(ownerSession)).andExpect(status().isForbidden());
+        mvc.perform(get("/admin/submissions/"+id).session(ownerSession)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/submissions")).andExpect(status().isUnauthorized());
+        // Cookie session không thay thế được JWT khi gọi API mobile.
+        mvc.perform(upload(metadata(UUID.randomUUID()), imageBytes).session(ownerSession)).andExpect(status().isUnauthorized());
+        String previousToken = bearer(owner);
+        owner.changeStatus(UserStatus.BLOCKED); users.saveAndFlush(owner);
+        mvc.perform(get("/api/me/submissions").header("Authorization", previousToken)).andExpect(status().isUnauthorized());
+    }
+
+    @Test void rendersPendingAndDetailWithPrivateLocationOnlyForAdminAndPaginates() throws Exception {
+        mvc.perform(get("/admin/submissions").session(adminSession)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Chưa có đóng góp")));
+        Map<String,Object> body = metadata(UUID.randomUUID());
+        body.put("location", Map.of("latitude", new BigDecimal("10.75"), "longitude", new BigDecimal("106.67"), "recordedAt", "2025-01-01T00:00:00Z"));
+        String id = send(body, imageBytes, ownerSession, 201).get("id").asText();
+        send(metadata(UUID.randomUUID()), imageBytes, ownerSession, 201);
+        mvc.perform(get("/api/me/submissions").header("Authorization", bearer(owner)).param("size", "1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(2)).andExpect(jsonPath("$.totalPages").value(2))
+                .andExpect(content().string(not(containsString("latitude"))));
+        mvc.perform(get("/api/admin/submissions/"+id).session(adminSession)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.location.latitude").value(10.75)).andExpect(jsonPath("$.userEmail").value(owner.getEmail()));
+        mvc.perform(get("/admin/submissions").session(adminSession).param("size", "1"))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("87.0%")))
+                .andExpect(content().string(containsString("Dự đoán AI — chưa xác nhận")))
+                .andExpect(content().string(not(containsString("Duyệt đóng góp"))));
+        mvc.perform(get("/admin/submissions/"+id).session(adminSession)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("10.75"))).andExpect(content().string(containsString("owner@example.test")));
+        mvc.perform(get("/api/me/submissions").header("Authorization", bearer(owner)).param("size", "101")).andExpect(status().isBadRequest());
+    }
+
+    private Map<String,Object> metadata(UUID clientId) {
+        Map<String,Object> body = new LinkedHashMap<>();
+        body.put("clientSubmissionId", clientId); body.put("capturedAt", "2025-01-01T00:00:00Z");
+        body.put("modelVersion", "wildlife-test-version"); body.put("modelClassCode", "Exact_Model_Code");
+        body.put("confidence", new BigDecimal("0.87")); return body;
+    }
+
+    private MockMultipartHttpServletRequestBuilder upload(Map<String,Object> body, byte[] bytes) throws Exception {
+        return multipart("/api/submissions").file(new MockMultipartFile("metadata", "", "application/json", json.writeValueAsBytes(body)))
+                .file(new MockMultipartFile("image", "test.png", "image/png", bytes));
+    }
+
+    private JsonNode send(Map<String,Object> body, byte[] bytes, MockHttpSession session, int expectedStatus) throws Exception {
+        // Các ca nghiệp vụ cũ giữ người gửi, nhưng request thật đi qua chữ ký JWT và bộ lọc API mới.
+        var security = (org.springframework.security.core.context.SecurityContext)
+                session.getAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY);
+        var principal = (UserPrincipal) security.getAuthentication().getPrincipal();
+        var result = mvc.perform(upload(body, bytes).header("Authorization", "Bearer " + tokens.issue(principal.getId()).value()))
+                .andExpect(status().is(expectedStatus)).andReturn();
+        return json.readTree(result.getResponse().getContentAsString());
+    }
+
+    private long fileCount() throws Exception { try (var files = Files.list(imageDirectory)) { return files.count(); } }
+    private String bearer(User user) { return "Bearer " + tokens.issue(user.getId()).value(); }
+    private User account(String email, UserRole role) {
+        User user = new User(email, "unused-test-hash", "Người kiểm thử");
+        ReflectionTestUtils.setField(user, "role", role); return users.saveAndFlush(user);
+    }
+    private MockHttpSession session(User user) {
+        UserPrincipal principal = new UserPrincipal(user); principal.eraseCredentials();
+        var security = SecurityContextHolder.createEmptyContext();
+        security.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.getAuthorities()));
+        MockHttpSession session = new MockHttpSession(); session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, security); return session;
+    }
+}

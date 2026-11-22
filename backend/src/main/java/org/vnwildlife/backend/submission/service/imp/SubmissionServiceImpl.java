@@ -1,0 +1,293 @@
+package org.vnwildlife.backend.submission.service.imp;
+
+import jakarta.validation.Validator;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.Resource;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.*;
+import org.springframework.transaction.support.*;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+import org.vnwildlife.backend.species.entity.Species;
+import org.vnwildlife.backend.species.repository.SpeciesRepository;
+import org.vnwildlife.backend.submission.SubmissionStatus;
+import org.vnwildlife.backend.submission.dto.*;
+import org.vnwildlife.backend.submission.entity.*;
+import org.vnwildlife.backend.submission.repository.*;
+import org.vnwildlife.backend.submission.service.*;
+import org.vnwildlife.backend.user.entity.User;
+import org.vnwildlife.backend.user.enums.*;
+import org.vnwildlife.backend.user.repository.UserRepository;
+import java.io.*;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.*;
+
+@Service
+public class SubmissionServiceImpl implements SubmissionService {
+    private final SubmissionRepository submissions;
+    private final SubmissionLocationRepository locations;
+    private final UserRepository users;
+    private final SpeciesRepository species;
+    private final SubmissionImageStorage images;
+    private final Validator validator;
+    private final BigDecimal minimumConfidence;
+    private final TransactionTemplate writes;
+    private final TransactionTemplate reads;
+
+    public SubmissionServiceImpl(SubmissionRepository submissions, SubmissionLocationRepository locations,
+                                 UserRepository users, SpeciesRepository species, SubmissionImageStorage images,
+                                 Validator validator, PlatformTransactionManager transactionManager,
+                                 @Value("${app.submissions.minimum-confidence:0.70}") BigDecimal minimumConfidence) {
+        this.submissions = submissions;
+        this.locations = locations;
+        this.users = users;
+        this.species = species;
+        this.images = images;
+        this.validator = validator;
+        if (minimumConfidence.compareTo(BigDecimal.ZERO) < 0 || minimumConfidence.compareTo(BigDecimal.ONE) > 0) {
+            throw new IllegalArgumentException("app.submissions.minimum-confidence phải lớn hơn 0 và nhỏ hơn 1");
+        }
+        this.minimumConfidence = minimumConfidence;
+        writes = new TransactionTemplate(transactionManager);
+        // Lỗi unique phải rollback xong giao dịch tạo trước khi mở giao dịch
+        writes.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        reads = new TransactionTemplate(transactionManager);
+        reads.setReadOnly(true);
+        reads.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+    }
+
+    @Override
+    public SubmissionResponse create(UUID authenticatedUserId, CreateSubmissionRequest request, MultipartFile image) {
+        return createWithResult(authenticatedUserId, request, image).submission();
+    }
+
+    @Override
+    public CreationResult createWithResult(UUID authenticatedUserId, CreateSubmissionRequest request, MultipartFile image) {
+        reads.execute(status -> activeUser(authenticatedUserId, false));
+        validate(request);
+        var prepared = images.prepare(image);
+        String metadataSha256 = metadataHash(request);
+        try {
+            return writes.execute(transaction -> {
+                User sender = activeUser(authenticatedUserId, false);
+                var existing = submissions.findByUser_IdAndClientSubmissionId(authenticatedUserId, request.clientSubmissionId());
+                if (existing.isPresent()) return replay(existing.get(), request, prepared.originalSha256(), metadataSha256);
+                if (request.confidence().compareTo(minimumConfidence) < 0) {
+                    throw badRequest("Điểm tin cậy phải đạt ngưỡng nhận đóng góp " + minimumConfidence.toPlainString());
+                }
+                Species predicted = species.findByModelClassCode(request.modelClassCode())
+                        .filter(Species::isActive).orElseThrow(() -> badRequest("Mã lớp mô hình không tồn tại hoặc loài đã ngừng hiển thị"));
+                String imageKey = images.store(prepared);
+                // DB không rollback filesystem. Chỉ dọn file do giao dịch này tạo khi giao dịch không commit.
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override public void afterCompletion(int status) {
+                        if (status != STATUS_COMMITTED) images.delete(imageKey);
+                    }
+                });
+                Submission submission = new Submission();
+                submission.setClientSubmissionId(request.clientSubmissionId());
+                submission.setUser(sender);
+                submission.setPredictedSpecies(predicted);
+                submission.setConfidence(finite(request.confidence()));
+                submission.setModelVersion(request.modelVersion().strip());
+                submission.setCapturedAt(request.capturedAt());
+                submission.setImageKey(imageKey);
+                submission.setImageSha256(prepared.originalSha256());
+                submission.setMetadataSha256(metadataSha256);
+                submission.setStatus(SubmissionStatus.PENDING_REVIEW);
+                submission.setConfirmedSpecies(null);
+                submissions.saveAndFlush(submission);
+                if (request.location() != null) {
+                    var metadata = request.location();
+                    SubmissionLocation location = new SubmissionLocation();
+                    location.setSubmission(submission);
+                    location.setLatitude(finite(metadata.latitude()));
+                    location.setLongitude(finite(metadata.longitude()));
+                    location.setAccuracyMeters(metadata.accuracyMeters() == null ? null : finite(metadata.accuracyMeters()));
+                    location.setRecordedAt(metadata.recordedAt());
+                    locations.saveAndFlush(location);
+                }
+                return new CreationResult(response(submission, false), true);
+            });
+        } catch (DataIntegrityViolationException exception) {
+            // Đây là giao dịch mới, không phải tiếp tục truy vấn trong transaction đã rollback-only.
+            return reads.execute(transaction -> {
+                activeUser(authenticatedUserId, false);
+                var winner = submissions.findByUser_IdAndClientSubmissionId(authenticatedUserId, request.clientSubmissionId());
+                if (winner.isEmpty()) throw exception;
+                return replay(winner.get(), request, prepared.originalSha256(), metadataSha256);
+            });
+        }
+    }
+
+    private CreationResult replay(Submission existing, CreateSubmissionRequest request, String imageHash, String metadataHash) {
+        boolean sameMetadata = existing.getMetadataSha256() != null ? existing.getMetadataSha256().equals(metadataHash)
+                : matchesLegacyMetadata(existing, request);
+        if (!existing.getImageSha256().equals(imageHash) || !sameMetadata) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "clientSubmissionId đã được dùng với ảnh hoặc metadata khác");
+        }
+        return new CreationResult(response(existing, false), false);
+    }
+
+    private void validate(CreateSubmissionRequest request) {
+        if (request == null) throw badRequest("Thiếu metadata");
+        var violations = validator.validate(request);
+        if (!violations.isEmpty()) throw badRequest(violations.iterator().next().getMessage());
+        // Không dựng danh sách modelVersion được xác minh khi project chưa có registry phiên bản mô hình.
+        if (request.modelVersion().chars().anyMatch(Character::isISOControl)) throw badRequest("Phiên bản mô hình không được chứa ký tự điều khiển");
+        finite(request.confidence());
+        if (request.location() != null) {
+            finite(request.location().latitude());
+            finite(request.location().longitude());
+            if (request.location().accuracyMeters() != null) finite(request.location().accuracyMeters());
+        }
+    }
+
+    private double finite(BigDecimal value) {
+        double converted = value.doubleValue();
+        if (!Double.isFinite(converted)) throw badRequest("Giá trị số vượt phạm vi cho phép");
+        return converted;
+    }
+
+    private String metadataHash(CreateSubmissionRequest request) {
+        try {
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            try (DataOutputStream output = new DataOutputStream(bytes)) {
+                // Ghi có độ dài để không nhầm dấu phân cách trong chuỗi. stripTrailingZeros bỏ khác biệt 0.87/0.870.
+                output.writeUTF(request.modelVersion().strip());
+                output.writeUTF(request.modelClassCode());
+                output.writeUTF(request.capturedAt().toString());
+                output.writeUTF(request.confidence().stripTrailingZeros().toString());
+                output.writeBoolean(request.location() != null);
+                if (request.location() != null) {
+                    var location = request.location();
+                    output.writeUTF(location.latitude().stripTrailingZeros().toString());
+                    output.writeUTF(location.longitude().stripTrailingZeros().toString());
+                    output.writeBoolean(location.accuracyMeters() != null);
+                    if (location.accuracyMeters() != null) output.writeUTF(location.accuracyMeters().stripTrailingZeros().toString());
+                    output.writeUTF(location.recordedAt().toString());
+                }
+            }
+            return SubmissionImageStorage.sha256(bytes.toByteArray());
+        } catch (IOException exception) { throw badRequest("Metadata quá dài hoặc không hợp lệ"); }
+    }
+
+    private boolean matchesLegacyMetadata(Submission existing, CreateSubmissionRequest request) {
+        // Hỗ trợ dữ liệu trước khi có fingerprint, đối chiếu theo độ chính xác Double/timestamp đã lưu.
+        if (!Objects.equals(existing.getModelVersion(), request.modelVersion().strip())
+                || !Objects.equals(existing.getPredictedSpecies().getModelClassCode(), request.modelClassCode())
+                || Double.compare(existing.getConfidence(), finite(request.confidence())) != 0
+                || !sameStoredTime(existing.getCapturedAt(), request.capturedAt())) return false;
+        var location = locations.findById(existing.getId()).orElse(null);
+        var incoming = request.location();
+        if (location == null || incoming == null) return location == null && incoming == null;
+        return Double.compare(location.getLatitude(), finite(incoming.latitude())) == 0
+                && Double.compare(location.getLongitude(), finite(incoming.longitude())) == 0
+                && Objects.equals(location.getAccuracyMeters(), incoming.accuracyMeters() == null ? null : finite(incoming.accuracyMeters()))
+                && sameStoredTime(location.getRecordedAt(), incoming.recordedAt());
+    }
+
+    private boolean sameStoredTime(Instant stored, Instant incoming) {
+        return stored.equals(incoming) || stored.equals(incoming.plusNanos(500).truncatedTo(ChronoUnit.MICROS));
+    }
+
+    @Override
+    public Page<SubmissionResponse> getMySubmissions(UUID userId, Pageable pageable) {
+        return reads.execute(status -> {
+            activeUser(userId, false);
+            return submissions.findByUser_Id(userId, page(pageable)).map(item -> response(item, false));
+        });
+    }
+
+    @Override
+    public SubmissionResponse getMySubmission(UUID userId, UUID submissionId) {
+        return reads.execute(status -> {
+            activeUser(userId, false);
+            return response(owned(userId, submissionId), false);
+        });
+    }
+
+    @Override
+    public Page<SubmissionResponse> getPendingSubmissions(UUID adminId, Pageable pageable) {
+        return reads.execute(status -> {
+            activeUser(adminId, true);
+            return submissions.findByStatus(SubmissionStatus.PENDING_REVIEW, page(pageable)).map(item -> response(item, true));
+        });
+    }
+
+    @Override
+    public Page<AdminSubmissionResponse> getPendingAdminSubmissions(UUID adminId, Pageable pageable) {
+        return reads.execute(status -> {
+            activeUser(adminId, true);
+            return submissions.findByStatus(SubmissionStatus.PENDING_REVIEW, page(pageable)).map(this::adminResponse);
+        });
+    }
+
+    @Override
+    public AdminSubmissionResponse getAdminSubmission(UUID adminId, UUID submissionId) {
+        return reads.execute(status -> {
+            activeUser(adminId, true);
+            return adminResponse(submissions.findById(submissionId).orElseThrow(this::notFound));
+        });
+    }
+
+    @Override
+    public Resource getMyImage(UUID userId, UUID submissionId) {
+        return reads.execute(status -> {
+            activeUser(userId, false);
+            return images.load(owned(userId, submissionId).getImageKey());
+        });
+    }
+
+    @Override
+    public Resource getAdminImage(UUID adminId, UUID submissionId) {
+        return reads.execute(status -> {
+            activeUser(adminId, true);
+            return images.load(submissions.findById(submissionId).orElseThrow(this::notFound).getImageKey());
+        });
+    }
+
+    private User activeUser(UUID id, boolean administrator) {
+        if (id == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Vui lòng đăng nhập");
+        User user = users.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Tài khoản không còn tồn tại"));
+        if (user.getStatus() != UserStatus.ACTIVE) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Tài khoản không còn hoạt động");
+        if (administrator && user.getRole() != UserRole.ADMIN) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Chỉ quản trị viên được truy cập");
+        return user;
+    }
+
+    private Pageable page(Pageable requested) {
+        if (requested == null || requested.isUnpaged() || requested.getPageNumber() < 0 || requested.getPageSize() < 1 || requested.getPageSize() > 100) {
+            throw badRequest("page phải >= 0, size từ 1 đến 100");
+        }
+        // Không nhận tên cột sắp xếp tùy ý; ID là khóa phụ khi submittedAt bằng nhau.
+        return PageRequest.of(requested.getPageNumber(), requested.getPageSize(), Sort.by(Sort.Direction.DESC, "submittedAt", "id"));
+    }
+
+    private Submission owned(UUID userId, UUID id) {
+        return submissions.findByIdAndUser_Id(id, userId).orElseThrow(this::notFound);
+    }
+
+    private SubmissionResponse response(Submission item, boolean administrator) {
+        Species confirmed = item.getConfirmedSpecies();
+        return new SubmissionResponse(item.getId(), item.getClientSubmissionId(), item.getModelVersion(),
+                item.getPredictedSpecies().getId(), item.getPredictedSpecies().getDisplayName(), item.getConfidence(),
+                confirmed == null ? null : confirmed.getId(), confirmed == null ? null : confirmed.getDisplayName(),
+                item.getStatus(), item.getCapturedAt(), item.getSubmittedAt(),
+                (administrator ? "/api/admin/submissions/" : "/api/me/submissions/") + item.getId() + "/image");
+    }
+
+    private AdminSubmissionResponse adminResponse(Submission item) {
+        var location = locations.findById(item.getId()).map(value -> new AdminSubmissionResponse.Location(
+                value.getLatitude(), value.getLongitude(), value.getAccuracyMeters(), value.getRecordedAt())).orElse(null);
+        return new AdminSubmissionResponse(response(item, true), item.getUser().getId(), item.getUser().getEmail(),
+                item.getUser().getDisplayName(), location);
+    }
+
+    private ResponseStatusException notFound() { return new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy đóng góp"); }
+    private ResponseStatusException badRequest(String detail) { return new ResponseStatusException(HttpStatus.BAD_REQUEST, detail); }
+}

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/submissions/fragments :: head('Hàng chờ đóng góp')}"></head>
+<body class="dashboard-page submission-page">
+  <a href="#pageMain" class="skip-link">Đến nội dung chính</a>
+  <div th:replace="~{fragments/admin-ui :: sidebar('submissions')}"></div>
+  <button class="sidebar-backdrop" data-menu-close aria-label="Đóng menu" hidden></button>
+  <div class="workspace">
+    <div th:replace="~{fragments/admin-ui :: topbar}"></div>
+    <main class="page-main" id="pageMain">
+      <section class="page-heading">
+        <div><p class="eyebrow">ĐÓNG GÓP / HÀNG CHỜ</p><h1>Đóng góp ảnh</h1>
+          <p>Các ảnh đang chờ quản trị viên kiểm chứng. Dự đoán AI chưa phải kết luận xác nhận.</p></div>
+      </section>
+      <section class="panel">
+        <div class="panel-heading"><div><p class="section-number">PENDING_REVIEW</p><h2>Chờ xem xét</h2></div>
+          <span class="panel-count" th:text="${submissionPage.totalElements + ' đóng góp'}"></span></div>
+        <div class="table-scroll">
+          <table class="observations-table submission-table">
+            <caption class="sr-only">Đóng góp ảnh đang chờ xem xét</caption>
+            <thead><tr><th>ẢNH</th><th>NGƯỜI GỬI</th><th>LOÀI AI DỰ ĐOÁN</th><th>TIN CẬY</th>
+              <th>THỜI ĐIỂM CHỤP / GỬI</th><th>TRẠNG THÁI</th><th>THAO TÁC</th></tr></thead>
+            <tbody>
+              <tr th:if="${submissionPage.empty}"><td colspan="7" class="submission-empty">Chưa có đóng góp đang chờ xem xét.</td></tr>
+              <!-- Chỉ nhận DTO admin, không đưa entity JPA hoặc vị trí vào thuộc tính data-* của bảng. -->
+              <tr th:each="item : ${submissionPage.content}">
+                <td><img class="submission-thumb" th:src="@{${item.submission.imageUrl}}" alt="Ảnh đóng góp" loading="lazy"></td>
+                <td><strong th:text="${item.userDisplayName}"></strong><small th:text="${item.userEmail}"></small></td>
+                <td><strong th:text="${item.submission.predictedSpeciesName}"></strong><small>Dự đoán AI — chưa xác nhận</small></td>
+                <td th:text="${#numbers.formatDecimal(item.submission.confidence * 100, 1, 1) + '%'}"></td>
+                <td><time th:text="${item.submission.capturedAt}"></time><small th:text="${'Gửi: ' + item.submission.submittedAt}"></small></td>
+                <td><span class="submission-status">Chờ xem xét</span></td>
+                <td><a class="button submission-button" th:href="@{/admin/submissions/{id}(id=${item.submission.id})}">Xem chi tiết</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-footer submission-pagination">
+          <span th:text="${'Trang ' + (submissionPage.totalPages == 0 ? 0 : submissionPage.number + 1) + ' / ' + submissionPage.totalPages}"></span>
+          <div class="submission-actions">
+            <button th:if="${submissionPage.first}" class="button submission-button" disabled>Trước</button>
+            <a th:unless="${submissionPage.first}" class="button submission-button" th:href="@{/admin/submissions(page=${submissionPage.number - 1},size=${submissionPage.size})}">Trước</a>
+            <button th:if="${submissionPage.last}" class="button submission-button" disabled>Sau</button>
+            <a th:unless="${submissionPage.last}" class="button submission-button" th:href="@{/admin/submissions(page=${submissionPage.number + 1},size=${submissionPage.size})}">Sau</a>
+          </div>
+        </div>
+      </section>
+    </main>
+    <div th:replace="~{fragments/admin-ui :: footer}"></div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,18 @@
+/* Chỉ định dạng module Đóng góp; dùng lại màu, font và layout admin hiện có. */
+.submission-page .submission-table { min-width: 1120px; }
+.submission-page .submission-thumb { width: 72px; height: 72px; object-fit: cover; border-radius: 5px; }
+.submission-page td small { display: block; margin-top: 6px; color: var(--muted); overflow-wrap: anywhere; }
+.submission-page .submission-button { min-height: 36px; padding: 8px 12px; font-size: 11px; border: 1px solid var(--line); background: var(--surface); color: var(--green); }
+.submission-page .submission-status { display: inline-block; padding: 5px 8px; background: #f6efdd; color: #7f673b; border-radius: 4px; white-space: nowrap; }
+.submission-page .submission-empty { padding: 32px; text-align: center; color: var(--muted); }
+.submission-page .submission-pagination, .submission-page .submission-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.submission-page .submission-detail, .submission-page .submission-location { padding: 24px; margin-bottom: 20px; }
+.submission-page .submission-detail { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 1fr); gap: 28px; }
+.submission-page .submission-photo { width: 100%; max-height: 600px; object-fit: contain; background: #edf1e6; border-radius: 5px; }
+.submission-page .submission-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; margin: 0; }
+.submission-page dt { font-size: 11px; color: var(--muted); margin-bottom: 7px; }
+.submission-page dd { margin: 0; line-height: 1.7; overflow-wrap: anywhere; }
+.submission-page .submission-location h2 { margin-top: 0; font-family: var(--serif); font-weight: 400; }
+@media (max-width: 760px) {
+  .submission-page .submission-detail, .submission-page .submission-fields { grid-template-columns: 1fr; }
+}

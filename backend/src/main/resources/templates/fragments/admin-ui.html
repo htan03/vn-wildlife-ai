@@ -33,7 +33,9 @@
             <path d="m9 5 7 7-7 7"></path>
           </svg>
         </a>
-        <a class="nav-link" href="#" aria-disabled="true" data-unavailable="Đóng góp">
+        <a class="nav-link" th:href="@{/admin/submissions}" href="/admin/submissions"
+           th:classappend="${activePage == 'submissions'} ? 'is-active' : ''"
+           th:attr="aria-current=${activePage == 'submissions' ? 'page' : null}">
           <svg class="icon " viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M4 4h16l2 12v4H2v-4L4 4Z"></path>
             <path d="M2 15h6l2 3h4l2-3h6"></path>

@@ -9,7 +9,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.vnwildlife.backend.user.repository.UserRepository;
 import org.vnwildlife.backend.user.service.UserService;
-import org.vnwildlife.backend.auth.AdminPrincipal;
+import org.vnwildlife.backend.auth.UserPrincipal;
 import org.vnwildlife.backend.user.entity.User;
 import org.vnwildlife.backend.user.enums.UserRole;
 import org.springframework.mock.web.MockHttpSession;
@@ -52,6 +52,10 @@ class BackendApplicationTests {
     @MockitoBean
     private org.vnwildlife.backend.species.repository.SpeciesRepository speciesRepository;
 
+    // Test không có datasource: thay service đóng góp bằng mock, không khởi tạo transaction/file thật.
+    @MockitoBean
+    private org.vnwildlife.backend.submission.service.SubmissionService submissionService;
+
     private MockMvc mvc;
     private User currentUser;
 
@@ -68,7 +72,9 @@ class BackendApplicationTests {
 
     @Test
     void contextLoads() {
-        assertNotNull(context.getBean(SecurityFilterChain.class));
+        // Một chain cho JWT API, một chain giữ đăng nhập session của admin.
+        assertNotNull(context.getBean("apiSecurityFilterChain", SecurityFilterChain.class));
+        assertNotNull(context.getBean("securityFilterChain", SecurityFilterChain.class));
         assertNotNull(context.getBean(UserService.class));
         // Bảo đảm test khởi động ứng dụng không có datasource để truy cập dữ liệu thật.
         assertTrue(context.getBeansOfType(DataSource.class).isEmpty());
@@ -112,7 +118,7 @@ class BackendApplicationTests {
     }
 
     private MockHttpSession authenticatedSession() {
-        AdminPrincipal principal = new AdminPrincipal(currentUser);
+        UserPrincipal principal = new UserPrincipal(currentUser);
         principal.eraseCredentials();
         var securityContext = SecurityContextHolder.createEmptyContext();
         securityContext.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(

@@ -28,6 +28,9 @@ public interface SpeciesRepository extends JpaRepository<Species, UUID> {
 
     Optional<Species> findByIdAndActiveTrue(UUID id);
 
+    // Đối chiếu chính xác mã mô hình, không lấy thứ tự danh sách làm chỉ số lớp.
+    Optional<Species> findByModelClassCode(String modelClassCode);
+
     List<Species> findByActiveTrueAndModelClassCodeIsNotNullOrderByModelClassCodeAsc();
 
     boolean existsByCoverImageKey(String key);

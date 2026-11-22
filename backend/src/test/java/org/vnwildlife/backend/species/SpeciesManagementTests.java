@@ -23,7 +23,7 @@ import org.springframework.test.web.servlet.*;
 import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
-import org.vnwildlife.backend.auth.AdminPrincipal;
+import org.vnwildlife.backend.auth.UserPrincipal;
 import org.vnwildlife.backend.species.entity.Species;
 import org.vnwildlife.backend.species.repository.SpeciesRepository;
 import org.vnwildlife.backend.user.entity.User;
@@ -53,7 +53,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.datasource.driver-class-name=org.h2.Driver", "spring.datasource.username=sa",
         "spring.datasource.password=", "spring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
         "spring.jpa.hibernate.ddl-auto=validate", "spring.sql.init.mode=always",
-        "spring.sql.init.schema-locations=classpath:species-test-users.sql,classpath:db/manual/001_species_schema.sql",
+        "spring.sql.init.schema-locations=classpath:species-test-users.sql,classpath:db/manual/001_species_schema.sql,classpath:db/manual/004_submission_schema.sql",
         "spring.sql.init.encoding=UTF-8",
         "spring.jpa.show-sql=false", "spring.jpa.open-in-view=false", "logging.level.org.hibernate.SQL=WARN"
 })
@@ -710,7 +710,7 @@ class SpeciesManagementTests {
     }
 
     private MockHttpSession sessionFor(User user) {
-        AdminPrincipal principal = new AdminPrincipal(user);
+        UserPrincipal principal = new UserPrincipal(user);
         principal.eraseCredentials();
         var security = SecurityContextHolder.createEmptyContext();
         security.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.getAuthorities()));
