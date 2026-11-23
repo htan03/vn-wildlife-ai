@@ -1,8 +1,3 @@
--- Chạy SAU 001_species_schema.sql:
--- psql -h localhost -U <tài_khoản> -d vn_wildlife_db -v ON_ERROR_STOP=1 -f src/main/resources/db/manual/002_species_seed.sql
--- Chỉ chèn bản ghi chưa tồn tại. UUID/mã lớp trùng thì bỏ qua, không cập nhật nội dung admin đã sửa.
--- Các UUID dưới đây là định danh cố định, không phải chỉ số lớp của mô hình.
--- Chưa có tên khoa học, bảo tồn, nguy cơ, mô tả hoặc ảnh được chuẩn hóa.
 BEGIN;
 INSERT INTO public.species (id, model_class_code, display_name)
 VALUES

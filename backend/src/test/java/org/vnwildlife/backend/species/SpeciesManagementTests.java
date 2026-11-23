@@ -53,7 +53,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.datasource.driver-class-name=org.h2.Driver", "spring.datasource.username=sa",
         "spring.datasource.password=", "spring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
         "spring.jpa.hibernate.ddl-auto=validate", "spring.sql.init.mode=always",
-        "spring.sql.init.schema-locations=classpath:species-test-users.sql,classpath:db/manual/001_species_schema.sql,classpath:db/manual/004_submission_schema.sql",
+        "spring.sql.init.schema-locations=classpath:db/manual/schema.sql",
         "spring.sql.init.encoding=UTF-8",
         "spring.jpa.show-sql=false", "spring.jpa.open-in-view=false", "logging.level.org.hibernate.SQL=WARN"
 })
@@ -674,7 +674,7 @@ class SpeciesManagementTests {
     private void seed() throws Exception {
         try (Connection connection = dataSource.getConnection()) {
             ScriptUtils.executeSqlScript(connection, new org.springframework.core.io.support.EncodedResource(
-                    new ClassPathResource("db/manual/001_species_schema.sql"), java.nio.charset.StandardCharsets.UTF_8));
+                    new ClassPathResource("db/manual/schema.sql"), java.nio.charset.StandardCharsets.UTF_8));
             ScriptUtils.executeSqlScript(connection, new org.springframework.core.io.support.EncodedResource(
                     new ClassPathResource("db/manual/002_species_seed.sql"), java.nio.charset.StandardCharsets.UTF_8));
         }

@@ -1,9 +1,3 @@
--- Chỉ chạy thủ công cho database đã có bảng species; không tự thực thi khi khởi động backend.
--- psql -h localhost -U <tài_khoản> -d vn_wildlife_db -v ON_ERROR_STOP=1 -f src/main/resources/db/manual/003_species_upgrade.sql
--- Database mới chỉ cần 001_species_schema.sql và 002_species_seed.sql.
--- File này thay thế 003_species_animal_group.sql, bao gồm cả bổ sung nhóm động vật.
--- Giữ nguyên UUID, model_class_code, các tag cũ và nội dung Wiki.
--- conservation_year được loại bỏ theo thiết kế mới; sao lưu trước nếu còn cần thông tin năm cũ.
 BEGIN;
 
 ALTER TABLE public.species

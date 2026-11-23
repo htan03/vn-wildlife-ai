@@ -5,6 +5,7 @@
   if (!document.body.classList.contains('users-page')) return;
 
   const apiBase = document.body.dataset.usersApi;
+  const defaultAvatar = document.body.dataset.defaultAvatar;
   const currentUserId = document.body.dataset.currentUserId;
   const filters = $('[data-user-filters]');
   const form = $('[data-user-form]');
@@ -109,6 +110,20 @@
     return button;
   }
 
+  function setAvatar(image, user) {
+    image.onerror = null;
+    if (!user.avatarUrl) {
+      image.src = defaultAvatar;
+      return;
+    }
+    // Dùng URL cùng máy chủ và ảnh mặc định nếu file không còn đọc được.
+    image.onerror = () => {
+      image.onerror = null;
+      image.src = defaultAvatar;
+    };
+    image.src = `${apiBase}/${encodeURIComponent(user.id)}/avatar`;
+  }
+
   function renderRows(users) {
     const body = $('[data-users-body]');
     body.replaceChildren();
@@ -122,17 +137,27 @@
     users.forEach(user => {
       const row = document.createElement('tr');
       const nameCell = appendCell(row, '');
+      const identity = document.createElement('div');
+      identity.className = 'users-identity';
+      const avatar = document.createElement('img');
+      avatar.className = 'users-avatar';
+      avatar.alt = '';
+      avatar.loading = 'lazy';
+      setAvatar(avatar, user);
+      const nameBlock = document.createElement('div');
       const name = document.createElement('strong');
       name.className = 'users-name';
       // Dùng textContent cho dữ liệu từ API để tên/email không được diễn giải thành HTML.
       name.textContent = user.displayName;
-      nameCell.append(name);
+      nameBlock.append(name);
       if (user.id === currentUserId) {
         const hint = document.createElement('small');
         hint.className = 'users-self-label';
         hint.textContent = 'Tài khoản của bạn';
-        nameCell.append(hint);
+        nameBlock.append(hint);
       }
+      identity.append(avatar, nameBlock);
+      nameCell.append(identity);
       appendCell(row, user.email, 'users-email');
       appendCell(row, roleLabel(user.role));
       const statusCell = appendCell(row, '');
@@ -229,6 +254,7 @@
         openEditor(user);
       } else if (mode === 'view') {
         state.detailUser = user;
+        setAvatar($('[data-detail-avatar]', details), user);
         const values = { ...user, role: roleLabel(user.role), status: statusLabel(user.status),
           createdAt: dateLabel(user.createdAt) };
         $$('[data-detail]', details).forEach(element => { element.textContent = values[element.dataset.detail] ?? '—'; });

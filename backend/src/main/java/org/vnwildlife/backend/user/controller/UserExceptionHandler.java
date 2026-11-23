@@ -8,11 +8,12 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
-@RestControllerAdvice(assignableTypes = UserController.class)
+@RestControllerAdvice(assignableTypes = {UserController.class, UserAvatarController.class})
 public class UserExceptionHandler {
     @ExceptionHandler(ResponseStatusException.class)
     public ProblemDetail handleStatus(ResponseStatusException exception) {
@@ -33,6 +34,11 @@ public class UserExceptionHandler {
     public ProblemDetail handleMalformedRequest(Exception exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
                 "Request không hợp lệ: kiểm tra JSON, trường được phép, UUID, role và status");
+    }
+
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ProblemDetail handleMissingImage(MissingServletRequestPartException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Vui lòng gửi ảnh trong trường image");
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)

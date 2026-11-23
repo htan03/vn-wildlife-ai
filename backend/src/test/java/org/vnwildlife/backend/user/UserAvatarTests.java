@@ -1,0 +1,190 @@
+package org.vnwildlife.backend.user;
+
+import jakarta.servlet.Filter;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.context.WebApplicationContext;
+import org.vnwildlife.backend.auth.UserPrincipal;
+import org.vnwildlife.backend.auth.service.JwtTokenService;
+import org.vnwildlife.backend.media.LocalImageStorage;
+import org.vnwildlife.backend.user.entity.User;
+import org.vnwildlife.backend.user.enums.UserRole;
+import org.vnwildlife.backend.user.enums.UserStatus;
+import org.vnwildlife.backend.user.repository.UserRepository;
+import org.vnwildlife.backend.user.service.UserAvatarService;
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.UUID;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.nullValue;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+// Schema dùng chung, database H2 và thư mục ảnh độc lập với dữ liệu thật.
+@SpringBootTest(properties = {
+        "spring.datasource.url=jdbc:h2:mem:avatar_tests;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
+        "spring.datasource.driver-class-name=org.h2.Driver", "spring.datasource.username=sa", "spring.datasource.password=",
+        "spring.jpa.database-platform=org.hibernate.dialect.H2Dialect", "spring.jpa.hibernate.ddl-auto=validate",
+        "spring.sql.init.mode=always", "spring.sql.init.encoding=UTF-8", "spring.sql.init.schema-locations=classpath:db/manual/schema.sql",
+        "spring.jpa.show-sql=false", "logging.level.org.hibernate.SQL=WARN"
+})
+class UserAvatarTests {
+    @TempDir static Path avatarDirectory;
+
+    @DynamicPropertySource
+    static void storageDirectory(DynamicPropertyRegistry registry) {
+        registry.add("app.users.avatar-directory", avatarDirectory::toString);
+    }
+
+    @Autowired WebApplicationContext context;
+    @Autowired UserRepository users;
+    @Autowired UserAvatarService avatars;
+    @Autowired JwtTokenService tokens;
+    @Autowired PlatformTransactionManager transactions;
+    private MockMvc mvc;
+    private User owner;
+    private User other;
+    private User admin;
+
+    @BeforeEach
+    void setUp() {
+        mvc = MockMvcBuilders.webAppContextSetup(context)
+                .addFilters(context.getBean("springSecurityFilterChain", Filter.class)).build();
+        owner = account(UserRole.USER);
+        other = account(UserRole.USER);
+        admin = account(UserRole.ADMIN);
+    }
+
+    @Test
+    void exposesDefaultAndAllowsOwnerAndAdminToReadUploadedImage() throws Exception {
+        String ownerToken = bearer(owner);
+        var adminSession = session(admin);
+        String adminUrl = "/api/admin/users/" + owner.getId() + "/avatar";
+        mvc.perform(get("/api/me").header(HttpHeaders.AUTHORIZATION, ownerToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.avatarUrl").value(nullValue()));
+        mvc.perform(get("/admin/users").session(adminSession)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("data-default-avatar=\"/images/default-avatar.svg\"")))
+                .andExpect(content().string(containsString("data-detail-avatar")));
+        mvc.perform(get("/images/default-avatar.svg")).andExpect(status().isOk());
+
+        mvc.perform(multipart(HttpMethod.PUT, "/api/me/avatar").file(image(0xffcc0000))
+                        .header(HttpHeaders.AUTHORIZATION, ownerToken).param("userId", other.getId().toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(owner.getId().toString()))
+                .andExpect(jsonPath("$.avatarUrl").value("/api/me/avatar"))
+                .andExpect(jsonPath("$.avatarImageKey").doesNotExist());
+        assertNull(users.findById(other.getId()).orElseThrow().getAvatarImageKey());
+        mvc.perform(get("/api/admin/users/" + owner.getId()).session(adminSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.avatarUrl").value(adminUrl));
+        byte[] asOwner = mvc.perform(get("/api/me/avatar").header(HttpHeaders.AUTHORIZATION, ownerToken))
+                .andExpect(status().isOk()).andExpect(content().contentType(MediaType.IMAGE_PNG))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+                .andReturn().getResponse().getContentAsByteArray();
+        mvc.perform(get(adminUrl).session(adminSession)).andExpect(status().isOk())
+                .andExpect(content().bytes(asOwner));
+        assertEquals(0xffcc0000, ImageIO.read(new ByteArrayInputStream(asOwner)).getRGB(0, 0));
+        mvc.perform(get("/api/me/avatar").header(HttpHeaders.AUTHORIZATION, bearer(other)))
+                .andExpect(status().isNotFound());
+        mvc.perform(get(adminUrl).session(session(other))).andExpect(status().isForbidden());
+        mvc.perform(get(adminUrl).header(HttpHeaders.AUTHORIZATION, bearer(other))).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void rejectsMissingUnsafeOversizedAndUnauthenticatedUploads() throws Exception {
+        String ownerToken = bearer(owner);
+        mvc.perform(multipart(HttpMethod.PUT, "/api/me/avatar").file(image(0xffcc0000)))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(multipart(HttpMethod.PUT, "/api/me/avatar").header(HttpHeaders.AUTHORIZATION, ownerToken))
+                .andExpect(status().isBadRequest());
+        mvc.perform(multipart(HttpMethod.PUT, "/api/me/avatar")
+                        .file(new MockMultipartFile("image", "avatar.png", "image/png", new byte[]{1, 2, 3}))
+                        .header(HttpHeaders.AUTHORIZATION, ownerToken))
+                .andExpect(status().isBadRequest());
+        mvc.perform(multipart(HttpMethod.PUT, "/api/me/avatar").file(new MockMultipartFile("image", "avatar.png",
+                        "image/png", new byte[(int) LocalImageStorage.MAX_BYTES + 1]))
+                        .header(HttpHeaders.AUTHORIZATION, ownerToken))
+                .andExpect(status().isPayloadTooLarge());
+        owner.changeStatus(UserStatus.BLOCKED);
+        users.saveAndFlush(owner);
+        mvc.perform(multipart(HttpMethod.PUT, "/api/me/avatar").file(image(0xffcc0000))
+                        .header(HttpHeaders.AUTHORIZATION, ownerToken))
+                .andExpect(status().isUnauthorized());
+        assertNull(users.findById(owner.getId()).orElseThrow().getAvatarImageKey());
+    }
+
+    @Test
+    void keepsOldImageOnRollbackAndDeletesItOnlyAfterReplacementCommits() throws Exception {
+        UUID id = owner.getId();
+        avatars.replace(id, image(0xffcc0000));
+        String firstKey = users.findById(id).orElseThrow().getAvatarImageKey();
+        var transaction = new TransactionTemplate(transactions);
+        String rolledBackKey = transaction.execute(status -> {
+            avatars.replace(id, assertDoesNotThrow(() -> image(0xff0022cc)));
+            String temporaryKey = users.findById(id).orElseThrow().getAvatarImageKey();
+            assertTrue(Files.exists(avatarDirectory.resolve(temporaryKey)));
+            assertTrue(Files.exists(avatarDirectory.resolve(firstKey)));
+            status.setRollbackOnly();
+            return temporaryKey;
+        });
+        assertEquals(firstKey, users.findById(id).orElseThrow().getAvatarImageKey());
+        assertFalse(Files.exists(avatarDirectory.resolve(rolledBackKey)));
+        assertTrue(Files.exists(avatarDirectory.resolve(firstKey)));
+
+        avatars.replace(id, image(0xff0022cc));
+        assertFalse(Files.exists(avatarDirectory.resolve(firstKey)));
+        assertTrue(Files.exists(avatarDirectory.resolve(users.findById(id).orElseThrow().getAvatarImageKey())));
+    }
+
+    private MockMultipartFile image(int color) throws Exception {
+        var image = new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB);
+        image.setRGB(0, 0, color);
+        var bytes = new ByteArrayOutputStream();
+        ImageIO.write(image, "png", bytes);
+        return new MockMultipartFile("image", "photo.png", "image/png", bytes.toByteArray());
+    }
+
+    private User account(UserRole role) {
+        var user = new User(UUID.randomUUID() + "@example.test", "unused-test-hash", "Người kiểm thử");
+        ReflectionTestUtils.setField(user, "role", role);
+        return users.saveAndFlush(user);
+    }
+
+    private String bearer(User user) {
+        return "Bearer " + tokens.issue(user.getId()).value();
+    }
+
+    private MockHttpSession session(User user) {
+        var principal = new UserPrincipal(user);
+        principal.eraseCredentials();
+        var security = SecurityContextHolder.createEmptyContext();
+        security.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.getAuthorities()));
+        var session = new MockHttpSession();
+        session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, security);
+        return session;
+    }
+}

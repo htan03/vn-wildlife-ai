@@ -13,17 +13,28 @@ public record UserResponse(
         String displayName,
         UserRole role,
         UserStatus status,
-        Instant createdAt
+        Instant createdAt,
+        String avatarUrl
 
 ) {
     public static UserResponse from(User user) {
+        return from(user, "/api/me/avatar");
+    }
+
+    public static UserResponse forAdmin(User user) {
+        return from(user, "/api/admin/users/" + user.getId() + "/avatar");
+    }
+
+    private static UserResponse from(User user, String avatarUrl) {
         return new UserResponse(
                 user.getId(),
                 user.getEmail(),
                 user.getDisplayName(),
                 user.getRole(),
                 user.getStatus(),
-                user.getCreatedAt()
+                user.getCreatedAt(),
+                // Null báo cho giao diện dùng ảnh mặc định, không để lộ tên file trên ổ đĩa.
+                user.getAvatarImageKey() == null ? null : avatarUrl
         );
     }
 }

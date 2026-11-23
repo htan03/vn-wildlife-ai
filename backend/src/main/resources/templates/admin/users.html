@@ -12,7 +12,8 @@
     <script defer th:src="@{/js/admin-ui.js}" src="/js/admin-ui.js"></script>
     <script defer th:src="@{/js/admin-users.js}" src="/js/admin-users.js"></script>
   </head>
-  <body class="dashboard-page users-page" th:attr="data-current-user-id=${currentUserId},data-users-api=@{/api/admin/users}">
+  <body class="dashboard-page users-page"
+        th:attr="data-current-user-id=${currentUserId},data-users-api=@{/api/admin/users},data-default-avatar=@{/images/default-avatar.svg}">
     <a href="#pageMain" class="skip-link">Đến nội dung chính</a>
     <div th:replace="~{fragments/admin-ui :: sidebar('users')}"></div>
     <button class="sidebar-backdrop" data-menu-close aria-label="Đóng menu" hidden></button>
@@ -143,6 +144,8 @@
         <button class="icon-button" type="button" data-close-dialog aria-label="Đóng chi tiết người dùng">×</button>
       </div>
       <h2 id="userDetailsTitle">Chi tiết người dùng</h2>
+      <img class="users-avatar users-detail-avatar" data-detail-avatar
+           th:src="@{/images/default-avatar.svg}" src="/images/default-avatar.svg" alt="Ảnh đại diện">
       <dl class="users-detail-grid">
         <div class="users-detail-wide"><dt>ID</dt><dd data-detail="id"></dd></div>
         <div><dt>Tên hiển thị</dt><dd data-detail="displayName"></dd></div>

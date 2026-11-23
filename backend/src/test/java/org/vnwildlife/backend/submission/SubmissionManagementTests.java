@@ -51,7 +51,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.datasource.driver-class-name=org.h2.Driver", "spring.datasource.username=sa", "spring.datasource.password=",
         "spring.jpa.database-platform=org.hibernate.dialect.H2Dialect", "spring.jpa.hibernate.ddl-auto=validate",
         "spring.sql.init.mode=always", "spring.sql.init.encoding=UTF-8",
-        "spring.sql.init.schema-locations=classpath:species-test-users.sql,classpath:db/manual/001_species_schema.sql,classpath:db/manual/004_submission_schema.sql",
+        "spring.sql.init.schema-locations=classpath:db/manual/schema.sql",
         "spring.jpa.open-in-view=false", "spring.jpa.show-sql=false", "logging.level.org.hibernate.SQL=WARN"
 })
 class SubmissionManagementTests {

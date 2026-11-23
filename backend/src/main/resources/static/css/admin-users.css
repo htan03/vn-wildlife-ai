@@ -21,6 +21,9 @@
 .users-table { min-width: 1000px; }
 .users-table th { white-space: nowrap; }
 .users-table td { font-size: 12px; }
+.users-identity { display: flex; align-items: center; gap: 10px; }
+.users-avatar { width: 36px; height: 36px; flex-shrink: 0; border-radius: 50%; object-fit: cover; background: #e5eee6; }
+.users-detail-avatar { width: 72px; height: 72px; display: block; margin-top: 12px; }
 .users-table .users-name { display: block; font-weight: 700; }
 .users-self-label { display: inline-block; margin-top: 4px; font-size: 10px; color: var(--muted); }
 .users-email { overflow-wrap: anywhere; min-width: 175px; max-width: 290px; }

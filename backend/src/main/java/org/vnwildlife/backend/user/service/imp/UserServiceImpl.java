@@ -46,12 +46,12 @@ public class UserServiceImpl implements UserService {
         }
         return userRepository.search(pattern, role, status,
                 PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt", "id")))
-                .map(UserResponse::from);
+                .map(UserResponse::forAdmin);
     }
 
     @Override
     public UserResponse getById(UUID id) {
-        return UserResponse.from(requireUser(id));
+        return UserResponse.forAdmin(requireUser(id));
     }
 
     @Override
@@ -62,7 +62,7 @@ public class UserServiceImpl implements UserService {
         }
         User user = new User(request.email(), passwordEncoder.encode(request.password()), request.displayName());
         // Entity hiện có tự gán USER và ACTIVE; request không được quyết định hai trường này.
-        return UserResponse.from(userRepository.saveAndFlush(user));
+        return UserResponse.forAdmin(userRepository.saveAndFlush(user));
     }
 
     @Override
@@ -73,7 +73,7 @@ public class UserServiceImpl implements UserService {
             throw duplicateEmail();
         }
         user.updateProfile(request.displayName(), request.email());
-        return UserResponse.from(userRepository.saveAndFlush(user));
+        return UserResponse.forAdmin(userRepository.saveAndFlush(user));
     }
 
     @Override
@@ -84,7 +84,7 @@ public class UserServiceImpl implements UserService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Không thể tự khóa tài khoản đang đăng nhập");
         }
         user.changeStatus(UserStatus.BLOCKED);
-        return UserResponse.from(userRepository.saveAndFlush(user));
+        return UserResponse.forAdmin(userRepository.saveAndFlush(user));
     }
 
     @Override
@@ -92,7 +92,7 @@ public class UserServiceImpl implements UserService {
     public UserResponse unblock(UUID id) {
         User user = requireUser(id);
         user.changeStatus(UserStatus.ACTIVE);
-        return UserResponse.from(userRepository.saveAndFlush(user));
+        return UserResponse.forAdmin(userRepository.saveAndFlush(user));
     }
 
     private ResponseStatusException duplicateEmail() {

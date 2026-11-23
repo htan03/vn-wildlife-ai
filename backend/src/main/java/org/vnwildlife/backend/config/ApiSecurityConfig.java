@@ -40,7 +40,8 @@ public class ApiSecurityConfig {
                         }))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/me", "/api/me/submissions", "/api/me/submissions/**").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/me", "/api/me/avatar", "/api/me/submissions", "/api/me/submissions/**").authenticated()
+                        .requestMatchers(HttpMethod.PUT, "/api/me/avatar").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/submissions").authenticated()
                         .anyRequest().denyAll());
         return http.build();

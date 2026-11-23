@@ -1,6 +1,7 @@
 package org.vnwildlife.backend.user.entity;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.DynamicUpdate;
 import org.vnwildlife.backend.user.enums.UserRole;
 import org.vnwildlife.backend.user.enums.UserStatus;
 
@@ -8,6 +9,8 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Entity
+// Chỉ ghi cột vừa đổi để sửa tên hoặc trạng thái cùng lúc không ghi đè avatar.
+@DynamicUpdate
 @Table(name = "users", schema = "public")
 public class User {
 
@@ -23,6 +26,9 @@ public class User {
 
     @Column(name = "display_name", nullable = false, length = 100)
     private String displayName;
+
+    @Column(name = "avatar_image_key", length = 80)
+    private String avatarImageKey;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -65,6 +71,14 @@ public class User {
 
     public String getDisplayName() {
         return displayName;
+    }
+
+    public String getAvatarImageKey() {
+        return avatarImageKey;
+    }
+
+    public void changeAvatar(String avatarImageKey) {
+        this.avatarImageKey = avatarImageKey;
     }
 
     public void updateProfile(String displayName, String email) {
