@@ -1,6 +1,7 @@
 package org.vnwildlife.backend.config;
 
 import org.springframework.context.annotation.Bean;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -13,6 +14,9 @@ import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.vnwildlife.backend.auth.ActiveUserFilter;
 import org.vnwildlife.backend.auth.AdminUserDetailsService;
 import org.vnwildlife.backend.user.repository.UserRepository;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import java.util.List;
 
 @Configuration
 @EnableWebSecurity
@@ -40,10 +44,20 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             DaoAuthenticationProvider authenticationProvider,
-            UserRepository userRepository
+            UserRepository userRepository,
+            @Value("${app.cors.allowed-origin-patterns:http://localhost:[*],http://127.0.0.1:[*]}") List<String> allowedOrigins
     ) throws Exception {
 
-        http
+        // Hai đường dẫn Wiki thuộc chain này vì trang admin còn dùng session để xem ảnh loài ẩn.
+        // Flutter Web chỉ cần GET công khai từ các origin giao diện đã cấu hình.
+        var wiki = new CorsConfiguration();
+        wiki.setAllowedOriginPatterns(allowedOrigins);
+        wiki.setAllowedMethods(List.of("GET"));
+        wiki.setAllowCredentials(false);
+        var corsSource = new UrlBasedCorsConfigurationSource();
+        corsSource.registerCorsConfiguration("/api/species/**", wiki);
+        corsSource.registerCorsConfiguration("/media/species/**", wiki);
+        http.cors(cors -> cors.configurationSource(corsSource))
                 .authenticationProvider(authenticationProvider)
                 .addFilterBefore(new ActiveUserFilter(userRepository), AuthorizationFilter.class)
                 .exceptionHandling(exceptions -> exceptions

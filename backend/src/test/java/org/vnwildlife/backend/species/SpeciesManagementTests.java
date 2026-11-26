@@ -118,6 +118,23 @@ class SpeciesManagementTests {
     }
 
     @Test
+    void allowsFlutterWebToReadPublicWikiAndCoverFromConfiguredOrigins() throws Exception {
+        String origin = "http://localhost:53535";
+        JsonNode species = create("Bài Wiki công khai");
+        for (String path : List.of("/api/species", "/api/species/" + species.get("id").asText())) {
+            mvc.perform(get(path).header("Origin", origin)).andExpect(status().isOk())
+                    .andExpect(header().string("Access-Control-Allow-Origin", origin))
+                    .andExpect(header().doesNotExist("Access-Control-Allow-Credentials"));
+        }
+        mvc.perform(options("/media/species/cover.png").header("Origin", origin)
+                        .header("Access-Control-Request-Method", "GET")).andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", origin));
+        mvc.perform(options("/api/species").header("Origin", origin).header("Access-Control-Request-Method", "POST"))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/species").header("Origin", "https://untrusted.example")).andExpect(status().isForbidden());
+    }
+
+    @Test
     void createsMinimalWikiWithUnknownDefaultsAndStructuredLists() throws Exception {
         JsonNode data = create("  Mục Wiki đang bổ sung  ");
         assertEquals("Mục Wiki đang bổ sung", data.get("displayName").asText());

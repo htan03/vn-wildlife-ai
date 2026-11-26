@@ -9,4 +9,5 @@ import java.util.UUID;
 public interface AuthService {
     LoginResponse login(LoginRequest request);
     UserResponse getCurrentUser(UUID authenticatedUserId);
+    UserResponse updateDisplayName(UUID authenticatedUserId, String displayName);
 }

@@ -1,5 +1,6 @@
 package org.vnwildlife.backend.config;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
@@ -10,17 +11,27 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.context.NullSecurityContextRepository;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.vnwildlife.backend.auth.JwtAuthenticationFilter;
 import org.vnwildlife.backend.auth.service.JwtTokenService;
 import org.vnwildlife.backend.user.repository.UserRepository;
+
+import java.util.List;
 
 @Configuration
 public class ApiSecurityConfig {
     @Bean
     @Order(1)
     public SecurityFilterChain apiSecurityFilterChain(HttpSecurity http, JwtTokenService tokens,
-                                                     UserRepository users) throws Exception {
+                                                     UserRepository users,
+                                                     @Value("${app.cors.allowed-origin-patterns:http://localhost:[*],http://127.0.0.1:[*]}")
+                                                     List<String> allowedOrigins) throws Exception {
         http.securityMatcher("/api/auth/**", "/api/me", "/api/me/**", "/api/submissions", "/api/submissions/**")
+                // Trình duyệt gửi OPTIONS trước POST JSON hoặc request có Bearer.
+                // Xử lý CORS trước bộ lọc JWT để request kiểm tra trước nhận được phản hồi hợp lệ.
+                .cors(cors -> cors.configurationSource(apiCorsConfiguration(allowedOrigins)))
                 // API mobile chỉ xác thực bằng header Bearer, không đọc hoặc ghi SecurityContext vào session.
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .securityContext(context -> context.securityContextRepository(new NullSecurityContextRepository()))
@@ -39,11 +50,25 @@ public class ApiSecurityConfig {
                             response.getWriter().write("{\"status\":403,\"detail\":\"Không đủ quyền truy cập\"}");
                         }))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/me", "/api/me/avatar", "/api/me/submissions", "/api/me/submissions/**").authenticated()
                         .requestMatchers(HttpMethod.PUT, "/api/me/avatar").authenticated()
+                        .requestMatchers(HttpMethod.PATCH, "/api/me").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/submissions").authenticated()
                         .anyRequest().denyAll());
         return http.build();
+    }
+
+    private CorsConfigurationSource apiCorsConfiguration(List<String> allowedOrigins) {
+        var configuration = new CorsConfiguration();
+        // Flutter Web dùng cổng thay đổi mỗi lần chạy. Chỉ cho các origin được cấu hình.
+        configuration.setAllowedOriginPatterns(allowedOrigins);
+        configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "OPTIONS"));
+        configuration.setAllowedHeaders(List.of("Content-Type", "Authorization"));
+        configuration.setAllowCredentials(false);
+        configuration.setMaxAge(600L);
+        var source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/api/**", configuration);
+        return source;
     }
 }

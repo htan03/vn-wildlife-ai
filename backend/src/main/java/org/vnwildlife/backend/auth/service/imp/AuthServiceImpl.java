@@ -9,6 +9,7 @@ import org.vnwildlife.backend.auth.dto.LoginResponse;
 import org.vnwildlife.backend.auth.service.AuthService;
 import org.vnwildlife.backend.auth.service.JwtTokenService;
 import org.vnwildlife.backend.user.dto.UserResponse;
+import org.vnwildlife.backend.user.entity.User;
 import org.vnwildlife.backend.user.enums.UserStatus;
 import org.vnwildlife.backend.user.repository.UserRepository;
 
@@ -46,9 +47,21 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public UserResponse getCurrentUser(UUID authenticatedUserId) {
-        var user = users.findById(authenticatedUserId)
+        return UserResponse.from(requireActiveUser(authenticatedUserId));
+    }
+
+    @Override
+    @Transactional
+    public UserResponse updateDisplayName(UUID authenticatedUserId, String displayName) {
+        var user = requireActiveUser(authenticatedUserId);
+        // Entity thuộc giao dịch hiện tại nên Hibernate tự ghi cột tên khi giao dịch hoàn tất.
+        user.changeDisplayName(displayName);
+        return UserResponse.from(user);
+    }
+
+    private User requireActiveUser(UUID authenticatedUserId) {
+        return users.findById(authenticatedUserId)
                 .filter(value -> value.getStatus() == UserStatus.ACTIVE)
                 .orElseThrow(() -> new BadCredentialsException("Tài khoản không còn hoạt động"));
-        return UserResponse.from(user);
     }
 }

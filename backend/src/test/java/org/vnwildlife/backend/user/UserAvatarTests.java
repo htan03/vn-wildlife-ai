@@ -44,6 +44,8 @@ import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 // Schema dùng chung, database H2 và thư mục ảnh độc lập với dữ liệu thật.
@@ -79,6 +81,47 @@ class UserAvatarTests {
         owner = account(UserRole.USER);
         other = account(UserRole.USER);
         admin = account(UserRole.ADMIN);
+    }
+
+    @Test
+    void updatesOnlyTheAuthenticatedUsersDisplayName() throws Exception {
+        avatars.replace(owner.getId(), image(0xffcc0000));
+        String ownerToken = bearer(owner);
+        String origin = "http://localhost:54321";
+        for (String method : new String[]{"PATCH", "PUT"}) {
+            String path = method.equals("PATCH") ? "/api/me" : "/api/me/avatar";
+            mvc.perform(options(path).header("Origin", origin).header("Access-Control-Request-Method", method)
+                            .header("Access-Control-Request-Headers", "authorization,content-type"))
+                    .andExpect(status().isOk()).andExpect(header().string("Access-Control-Allow-Origin", origin));
+        }
+        mvc.perform(patch("/api/me").header(HttpHeaders.AUTHORIZATION, ownerToken).header("Origin", origin)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"displayName\":\"  Hải An  \"}"))
+                .andExpect(status().isOk()).andExpect(header().string("Access-Control-Allow-Origin", origin))
+                .andExpect(jsonPath("$.id").value(owner.getId().toString()))
+                .andExpect(jsonPath("$.displayName").value("Hải An")).andExpect(jsonPath("$.email").value(owner.getEmail()))
+                .andExpect(jsonPath("$.avatarUrl").value("/api/me/avatar")).andExpect(jsonPath("$.passwordHash").doesNotExist());
+        mvc.perform(get("/api/me").header(HttpHeaders.AUTHORIZATION, ownerToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.displayName").value("Hải An"));
+        assertEquals(other.getDisplayName(), users.findById(other.getId()).orElseThrow().getDisplayName());
+    }
+
+    @Test
+    void rejectsInvalidProfileUpdatesAndInactiveSessions() throws Exception {
+        String ownerToken = bearer(owner);
+        String valid = "{\"displayName\":\"Mai\"}";
+        for (String body : new String[]{"{}", "{\"displayName\":\"  \"}", "{\"displayName\":\"" + "x".repeat(101) + "\"}",
+                "{\"displayName\":\"Mai\",\"email\":\"other@example.org\"}", "{\"displayName\":\"Mai\",\"role\":\"ADMIN\"}",
+                "{\"displayName\":\"Mai\",\"id\":\"" + other.getId() + "\"}"}) {
+            mvc.perform(patch("/api/me").header(HttpHeaders.AUTHORIZATION, ownerToken)
+                            .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isBadRequest());
+        }
+        mvc.perform(patch("/api/me").contentType(MediaType.APPLICATION_JSON).content(valid))
+                .andExpect(status().isUnauthorized());
+        owner.changeStatus(UserStatus.BLOCKED);
+        users.saveAndFlush(owner);
+        mvc.perform(patch("/api/me").header(HttpHeaders.AUTHORIZATION, ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(valid)).andExpect(status().isUnauthorized());
+        assertEquals(owner.getDisplayName(), users.findById(owner.getId()).orElseThrow().getDisplayName());
     }
 
     @Test

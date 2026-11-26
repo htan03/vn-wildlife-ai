@@ -82,8 +82,12 @@ public class User {
     }
 
     public void updateProfile(String displayName, String email) {
-        this.displayName = displayName;
+        changeDisplayName(displayName);
         this.email = email;
+    }
+
+    public void changeDisplayName(String displayName) {
+        this.displayName = displayName;
     }
 
     public void changeStatus(UserStatus status) {
