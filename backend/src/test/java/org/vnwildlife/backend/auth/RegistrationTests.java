@@ -1,0 +1,122 @@
+package org.vnwildlife.backend.auth;
+
+import jakarta.servlet.Filter;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+import org.vnwildlife.backend.user.repository.UserRepository;
+import tools.jackson.databind.json.JsonMapper;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest(properties = {
+        "spring.datasource.url=jdbc:h2:mem:registration;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
+        "spring.datasource.driver-class-name=org.h2.Driver", "spring.datasource.username=sa", "spring.datasource.password=",
+        "spring.jpa.database-platform=org.hibernate.dialect.H2Dialect", "spring.jpa.hibernate.ddl-auto=validate",
+        "spring.sql.init.mode=always", "spring.sql.init.encoding=UTF-8", "spring.sql.init.schema-locations=classpath:db/manual/schema.sql"
+})
+class RegistrationTests {
+    private static final String WEB_ORIGIN = "http://localhost:54321";
+    @Autowired WebApplicationContext context;
+    @Autowired UserRepository users;
+    @Autowired PasswordEncoder encoder;
+    private MockMvc mvc;
+
+    @BeforeEach
+    void setUp() {
+        mvc = MockMvcBuilders.webAppContextSetup(context)
+                .addFilters(context.getBean("springSecurityFilterChain", Filter.class)).build();
+    }
+
+    @Test
+    void createsOnlyAnAccountThenRequiresSeparateLogin() throws Exception {
+        var account = """
+                {"displayName":"  Mai Nguyễn  ","email":"  Mai@example.org ","password":"Test-pass123"}
+                """;
+        mvc.perform(post("/api/auth/register").header("Origin", WEB_ORIGIN)
+                        .contentType(MediaType.APPLICATION_JSON).content(account))
+                .andExpect(status().isCreated()).andExpect(content().string(""))
+                .andExpect(header().string("Access-Control-Allow-Origin", WEB_ORIGIN))
+                .andExpect(header().doesNotExist("Set-Cookie"));
+        var stored = users.findByEmailIgnoreCase("mai@example.org").orElseThrow();
+        assertEquals("mai@example.org", stored.getEmail());
+        assertTrue(encoder.matches("Test-pass123", stored.getPasswordHash()));
+        mvc.perform(post("/api/auth/register").header("Origin", WEB_ORIGIN).contentType(MediaType.APPLICATION_JSON)
+                        .content(account.replace("Mai@example.org", "MAI@example.org")))
+                .andExpect(status().isConflict())
+                .andExpect(header().string("Access-Control-Allow-Origin", WEB_ORIGIN));
+        mvc.perform(get("/api/me").header("Origin", WEB_ORIGIN)).andExpect(status().isUnauthorized())
+                .andExpect(header().string("Access-Control-Allow-Origin", WEB_ORIGIN));
+
+        var login = mvc.perform(post("/api/auth/login").header("Origin", WEB_ORIGIN).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {"email":"mai@example.org","password":"Test-pass123"}
+                            """)).andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", WEB_ORIGIN)).andReturn();
+        String token = JsonMapper.builder().build().readTree(login.getResponse().getContentAsString()).get("accessToken").asText();
+        mvc.perform(get("/api/me").header("Origin", WEB_ORIGIN).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.displayName").value("Mai Nguyễn"))
+                .andExpect(header().string("Access-Control-Allow-Origin", WEB_ORIGIN))
+                .andExpect(jsonPath("$.role").value("USER")).andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.passwordHash").doesNotExist());
+    }
+
+    @Test
+    void allowsBrowserPreflightBeforeAuthentication() throws Exception {
+        // Trình duyệt chưa gửi JWT ở OPTIONS. Hai host này đều có thể là nơi Flutter Web đang chạy.
+        for (String origin : new String[]{WEB_ORIGIN, "http://127.0.0.1:58765"}) {
+            for (String path : new String[]{"/api/auth/register", "/api/auth/login"}) {
+                mvc.perform(options(path).header("Origin", origin)
+                                .header("Access-Control-Request-Method", "POST")
+                                .header("Access-Control-Request-Headers", "content-type"))
+                        .andExpect(status().isOk())
+                        .andExpect(header().string("Access-Control-Allow-Origin", origin))
+                        .andExpect(header().doesNotExist("Access-Control-Allow-Credentials"));
+            }
+            for (String path : new String[]{"/api/me", "/api/me/avatar"}) {
+                mvc.perform(options(path).header("Origin", origin)
+                                .header("Access-Control-Request-Method", "GET")
+                                .header("Access-Control-Request-Headers", "authorization"))
+                        .andExpect(status().isOk())
+                        .andExpect(header().string("Access-Control-Allow-Origin", origin));
+            }
+        }
+    }
+
+    @Test
+    void rejectsUnconfiguredOriginsMethodsAndHeaders() throws Exception {
+        mvc.perform(options("/api/auth/register").header("Origin", "https://untrusted.example")
+                        .header("Access-Control-Request-Method", "POST"))
+                .andExpect(status().isForbidden())
+                .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
+        mvc.perform(options("/api/me").header("Origin", WEB_ORIGIN)
+                        .header("Access-Control-Request-Method", "DELETE"))
+                .andExpect(status().isForbidden());
+        mvc.perform(options("/api/me").header("Origin", WEB_ORIGIN)
+                        .header("Access-Control-Request-Method", "GET")
+                        .header("Access-Control-Request-Headers", "x-user-id"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void rejectsInvalidInputAndClientAssignedPermissions() throws Exception {
+        String valid = """
+                {"displayName":"An","email":"other@example.org","password":"Test-pass123"}
+                """.strip();
+        for (String input : new String[]{valid.replace("Test-pass123", "short"),
+                valid.replace("other@example.org", "invalid"),
+                valid.replace("}", ",\"role\":\"ADMIN\"}"), valid.replace("}", ",\"status\":\"ACTIVE\"}")}) {
+            mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(input))
+                    .andExpect(status().isBadRequest());
+        }
+        assertFalse(users.existsByEmailIgnoreCase("other@example.org"));
+    }
+}
