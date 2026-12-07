@@ -1,0 +1,49 @@
+name: Backend white-box tests
+
+on:
+  push:
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend-white-box.yml'
+  pull_request:
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend-white-box.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  white-box:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - name: Run 38 white-box tests and measure coverage
+        run: >-
+          bash ./mvnw --batch-mode --no-transfer-progress
+          -Dtest=AuthLoginWhiteBoxTests,UserGetAllWhiteBoxTests,SubmissionWhiteBoxTests,SpeciesHtmlSanitizerWhiteBoxTests,JwtSubjectWhiteBoxTests
+          -Djacoco.append=false
+          org.jacoco:jacoco-maven-plugin:0.8.14:prepare-agent
+          test org.jacoco:jacoco-maven-plugin:0.8.14:report
+      - name: Upload test and coverage reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-white-box-reports
+          path: |
+            backend/target/surefire-reports/*WhiteBoxTests*
+            backend/target/site/jacoco/
+          if-no-files-found: warn
