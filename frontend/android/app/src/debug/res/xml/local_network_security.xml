@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Chỉ bản debug cho phép HTTP tới backend nội bộ. IP Wi-Fi có thể thay đổi,
+         còn địa chỉ gọi API được truyền bằng tham số API_BASE_URL lúc chạy hoặc build.
+         Máy ảo tiếp tục dùng địa chỉ 10.0.2.2 mặc định trong api_server.dart. -->
+    <base-config cleartextTrafficPermitted="true"/>
+</network-security-config>
