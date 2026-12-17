@@ -11,6 +11,7 @@ import java.util.UUID;
 
 @Entity
 @Table(
+        // tên bảng trong db là submissions
         name = "submissions",
         uniqueConstraints = @UniqueConstraint(
                 name = "uk_submissions_user_client",
@@ -64,6 +65,19 @@ public class Submission {
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 30)
     private SubmissionStatus status = SubmissionStatus.PENDING_REVIEW;
+
+    // Lý do từ chối: 5–500 ký tự, chỉ có khi status = REJECTED
+    @Column(name = "rejection_reason", length = 500)
+    private String rejectionReason;
+
+    // Quản trị viên đã ra quyết định.
+    // LAZY: khi tải đóng góp, chưa tải luôn thông tin admin (đa số màn hình không cần).
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reviewed_by")
+    private User reviewedBy;
+
+    @Column(name = "reviewed_at")
+    private Instant reviewedAt;
 
     public Submission() {
     }
@@ -162,5 +176,27 @@ public class Submission {
 
     public void setStatus(SubmissionStatus status) {
         this.status = status;
+    }
+
+    public String getRejectionReason() { return rejectionReason; }
+
+    public User getReviewedBy() { return reviewedBy; }
+
+    public Instant getReviewedAt() { return reviewedAt; }
+
+    // Gom "ra quyết định" vào 1 hàm thay vì 4 setter rời rạc, để 4 trường luôn cập nhật cùng nhau khi đóng gói
+    // không ai có thể đổi status mà quên ghi người duyệt và thời điểm.
+    public void approve(Species confirmed, User admin) {
+        this.status = SubmissionStatus.APPROVED;
+        this.confirmedSpecies = confirmed;
+        this.reviewedBy = admin;
+        this.reviewedAt = Instant.now();
+    }
+
+    public void reject(String reason, User admin) {
+        this.status = SubmissionStatus.REJECTED;
+        this.rejectionReason = reason;
+        this.reviewedBy = admin;
+        this.reviewedAt = Instant.now();
     }
 }
