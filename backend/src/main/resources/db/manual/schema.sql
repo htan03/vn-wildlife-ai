@@ -91,4 +91,21 @@ ALTER TABLE public.submissions ADD COLUMN IF NOT EXISTS metadata_sha256 VARCHAR(
 CREATE UNIQUE INDEX IF NOT EXISTS uk_submissions_user_client ON public.submissions(user_id, client_submission_id);
 CREATE INDEX IF NOT EXISTS idx_submissions_user_time ON public.submissions(user_id, submitted_at DESC, id DESC);
 CREATE INDEX IF NOT EXISTS idx_submissions_pending_time ON public.submissions(status, submitted_at DESC, id DESC);
+
+-- Thông báo kết quả kiểm duyệt (REQ-20).
+-- Bản đầy đủ cho PostgreSQL (thêm index một phần cho số chưa đọc) ở 005_notifications.sql.
+ALTER TABLE public.submissions ADD COLUMN IF NOT EXISTS rejection_reason VARCHAR(500);
+ALTER TABLE public.submissions ADD COLUMN IF NOT EXISTS reviewed_by UUID REFERENCES public.users(id);
+ALTER TABLE public.submissions ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMP WITH TIME ZONE;
+CREATE TABLE IF NOT EXISTS public.notifications (
+                                                    id            UUID PRIMARY KEY,
+                                                    user_id       UUID NOT NULL REFERENCES public.users(id),
+    submission_id UUID NOT NULL REFERENCES public.submissions(id),
+    type          VARCHAR(20) NOT NULL CHECK (type IN ('APPROVED', 'REJECTED')),
+    created_at    TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    read_at       TIMESTAMP WITH TIME ZONE,
+                                CONSTRAINT uk_notifications_submission UNIQUE (submission_id)
+    );
+CREATE INDEX IF NOT EXISTS idx_notifications_user_time ON public.notifications(user_id, created_at DESC, id DESC);
+
 COMMIT;

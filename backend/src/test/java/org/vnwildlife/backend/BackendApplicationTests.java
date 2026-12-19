@@ -55,6 +55,9 @@ class BackendApplicationTests {
     // Test không có datasource: thay service đóng góp bằng mock, không khởi tạo transaction/file thật.
     @MockitoBean
     private org.vnwildlife.backend.submission.service.SubmissionService submissionService;
+    // Tương tự cho thông báo: thay cả service để không cần NotificationRepository (không có database).
+    @MockitoBean
+    private org.vnwildlife.backend.notification.service.NotificationService notificationService;
 
     private MockMvc mvc;
     private User currentUser;
