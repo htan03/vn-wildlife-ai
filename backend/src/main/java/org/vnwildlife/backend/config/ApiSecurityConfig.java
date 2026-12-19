@@ -54,13 +54,14 @@ public class ApiSecurityConfig {
                             response.setContentType("application/problem+json;charset=UTF-8");
                             response.getWriter().write("{\"status\":403,\"detail\":\"Không đủ quyền truy cập\"}");
                         }))
-                // Danh sách cho phép.
+                // Danh sách phân quyền cho phép và không cho phép.
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register").permitAll() // everyone
-                        .requestMatchers(HttpMethod.GET, "/api/me", "/api/me/avatar", "/api/me/submissions", "/api/me/submissions/**").authenticated() // phải có JWT
+                        .requestMatchers(HttpMethod.GET, "/api/me", "/api/me/avatar", "/api/me/submissions", "/api/me/submissions/**").authenticated() // phải có JWT, chỉ kiểm tra đã đăng nhập chưa
                         .requestMatchers(HttpMethod.PUT, "/api/me/avatar").authenticated()
                         .requestMatchers(HttpMethod.PATCH, "/api/me").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/submissions").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/me/notifications", "api/me/notifications/**").authenticated()
                         .anyRequest().denyAll()); // còn lại chặn hết
         return http.build();
     }
