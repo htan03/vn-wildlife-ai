@@ -20,27 +20,32 @@ import org.vnwildlife.backend.user.repository.UserRepository;
 
 import java.util.List;
 
+// Class cấu hình bảo mật cho app flutter (JWT)
 @Configuration
 public class ApiSecurityConfig {
     @Bean
+    // Xét chain nay trước chain của SecurityConfig.
     @Order(1)
     public SecurityFilterChain apiSecurityFilterChain(HttpSecurity http, JwtTokenService tokens,
                                                      UserRepository users,
                                                      @Value("${app.cors.allowed-origin-patterns:http://localhost:[*],http://127.0.0.1:[*]}")
                                                      List<String> allowedOrigins) throws Exception {
+        // Chỉ nhận các đường dẫn api trong securityMatcher, khác chuyển sang chain của SecurityConfig.
         http.securityMatcher("/api/auth/**", "/api/me", "/api/me/**", "/api/submissions", "/api/submissions/**")
                 // Trình duyệt gửi OPTIONS trước POST JSON hoặc request có Bearer.
                 // Xử lý CORS trước bộ lọc JWT để request kiểm tra trước nhận được phản hồi hợp lệ.
                 .cors(cors -> cors.configurationSource(apiCorsConfiguration(allowedOrigins)))
                 // API mobile chỉ xác thực bằng header Bearer, không đọc hoặc ghi SecurityContext vào session.
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                // Mỗi request phải tự mang JWT theo không dùng session.
                 .securityContext(context -> context.securityContextRepository(new NullSecurityContextRepository()))
+                // Tắt formLogin, httpBasic, logout, csrf. Những thứ này dành cho trình duyệt dùng cookie; app dùng JWT nên không cần.
                 .requestCache(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
-                // Chỉ tắt CSRF trong chain không dùng cookie này
                 .csrf(AbstractHttpConfigurer::disable)
+                // Bộ lọc đọc header Authorization: Bearer..., kiểm tra JWT, rồi tạo UserPrincipal để controller lấy userId bằng @AuthenticationPrincipal.
                 .addFilterBefore(new JwtAuthenticationFilter(tokens, users), UsernamePasswordAuthenticationFilter.class)
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint((request, response, exception) -> JwtAuthenticationFilter.unauthorized(response))
@@ -49,13 +54,14 @@ public class ApiSecurityConfig {
                             response.setContentType("application/problem+json;charset=UTF-8");
                             response.getWriter().write("{\"status\":403,\"detail\":\"Không đủ quyền truy cập\"}");
                         }))
+                // Danh sách cho phép.
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/me", "/api/me/avatar", "/api/me/submissions", "/api/me/submissions/**").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register").permitAll() // everyone
+                        .requestMatchers(HttpMethod.GET, "/api/me", "/api/me/avatar", "/api/me/submissions", "/api/me/submissions/**").authenticated() // phải có JWT
                         .requestMatchers(HttpMethod.PUT, "/api/me/avatar").authenticated()
                         .requestMatchers(HttpMethod.PATCH, "/api/me").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/submissions").authenticated()
-                        .anyRequest().denyAll());
+                        .anyRequest().denyAll()); // còn lại chặn hết
         return http.build();
     }
 

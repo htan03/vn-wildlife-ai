@@ -18,15 +18,19 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import java.util.List;
 
+
+// Class cấu hình bảo mật cho web admin (SESSION)
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
 
+    // Hash pass khi đăng ký và so khớp đăng nhập. DB chỉ lưu chuỗi đã băm.
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
 
+    // Bộ kiểm tra đăng nhập của trang admin: tìm user (qua AdminUserDetailsService) rồi so mật khẩu bằng passwordEncoder
     @Bean
     public DaoAuthenticationProvider authenticationProvider(
             AdminUserDetailsService userDetailsService,
@@ -40,6 +44,9 @@ public class SecurityConfig {
         return provider;
     }
 
+    // Chuỗi bảo mật cho web admin dùng SESSION + CSRF.
+    // Nhận các request không khớp ApiSecurityConfig (@Order(1), dùng JWT cho app Flutter)
+    // Request đi qua lần lượt từ (1) đến (6)
     @Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
@@ -48,6 +55,7 @@ public class SecurityConfig {
             @Value("${app.cors.allowed-origin-patterns:http://localhost:[*],http://127.0.0.1:[*]}") List<String> allowedOrigins
     ) throws Exception {
 
+        // (1) CORS: chỉ mở GET cho danh mục loài + ảnh loài (Flutter Web đọc wiki).
         // Hai đường dẫn Wiki thuộc chain này vì trang admin còn dùng session để xem ảnh loài ẩn.
         // Flutter Web chỉ cần GET công khai từ các origin giao diện đã cấu hình.
         var wiki = new CorsConfiguration();
@@ -58,10 +66,15 @@ public class SecurityConfig {
         corsSource.registerCorsConfiguration("/api/species/**", wiki);
         corsSource.registerCorsConfiguration("/media/species/**", wiki);
         http.cors(cors -> cors.configurationSource(corsSource))
+                // Dùng bộ kiểm tra đăng nhập admin (tìm user + so mật khẩu BCrypt)
                 .authenticationProvider(authenticationProvider)
+                // (2) ActiveUserFilter: chặn tài khoản bị khóa, kể cả khi session vẫn còn
                 .addFilterBefore(new ActiveUserFilter(userRepository), AuthorizationFilter.class)
+                // (4) Xử lý lỗi: /api/... trả JSON, trang web trả 403 thường
                 .exceptionHandling(exceptions -> exceptions
+                        // Chưa đăng nhập -> 401
                         .defaultAuthenticationEntryPointFor((request, response, exception) -> {
+                            // Không đủ quyền hoặc sai CSRF -> 403 (riêng API đóng góp chưa đăng nhập -> 401)
                             response.setStatus(401);
                             response.setContentType("application/problem+json;charset=UTF-8");
                             response.getWriter().write("{\"status\":401,\"detail\":\"Vui lòng đăng nhập\"}");
@@ -82,7 +95,9 @@ public class SecurityConfig {
                             }
                         }))
 
+                // (3) Phân quyền: xét từ trên xuống, gặp dòng khớp đầu tiên là dừng
                 .authorizeHttpRequests(auth -> auth
+                        // Ai cũng vào được: trang login, css/js/ảnh, trang lỗi
                         .requestMatchers(
                                 "/admin/login",
                                 "/css/**",
@@ -96,9 +111,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/species", "/api/species/**",
                                 "/media/species/**").permitAll()
 
-                        // Đóng góp và ảnh luôn cần phiên xác thực; quyền sở hữu được kiểm tra tiếp trong service.
+                        // Cần đăng nhập: đóng góp (quyền sở hữu kiểm tra tiếp ở service)
                         .requestMatchers("/api/submissions", "/api/me/submissions", "/api/me/submissions/**").authenticated()
 
+                        // Chỉ cho ADMIN: trang quản trị và API quản trị
                         .requestMatchers(
                                 "/admin/**",
                                 "/api/admin/**",
@@ -109,6 +125,7 @@ public class SecurityConfig {
                         .anyRequest().denyAll()
                 )
 
+                // (5) Đăng nhập: bằng form HTML
                 .formLogin(form -> form
                         .loginPage("/admin/login")
                         .loginProcessingUrl("/admin/login")
@@ -119,6 +136,7 @@ public class SecurityConfig {
                         .permitAll()
                 )
 
+                // (6) Đăng xuất: hủy session, xóa cookie
                 .logout(logout -> logout
                         .logoutUrl("/admin/logout")
                         .logoutSuccessUrl("/admin/login?logout")

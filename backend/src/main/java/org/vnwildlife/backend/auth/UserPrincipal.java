@@ -5,15 +5,28 @@ import org.springframework.security.core.userdetails.User;
 
 import java.util.UUID;
 
-public class UserPrincipal extends User {
+/**
+ * "Thẻ người dùng" mà Spring Security giữ trong suốt một request đã đăng nhập.
+ *
+ * - Kế thừa User CỦA SPRING SECURITY (đã có sẵn email, mật khẩu, quyền ROLE_...).
+ * - Thêm 1 thứ Spring không có: id (UUID) của người dùng trong DB.
+ *
+ * JwtAuthenticationFilter tạo object này sau khi kiểm tra JWT hợp lệ.
+ * Controller lấy ra bằng @AuthenticationPrincipal UserPrincipal principal,
+ * rồi gọi principal.getId() để biết "tôi là ai" (dùng cho các API /api/me/...).
+ */
+public class UserPrincipal extends User { // Kế thừa mở rộng từ User của Spring Security
     private final UUID id;
 
+    // Constructor tạo object UserPrincipal, nhận 1 user từ db (entity), rồi tạo ra 1 thẻ đăng nhập
+    // để Spring Security dùng trong suốt request.
     public UserPrincipal(org.vnwildlife.backend.user.entity.User user) {
         super(user.getEmail(), user.getPasswordHash(),
                 AuthorityUtils.createAuthorityList("ROLE_" + user.getRole().name()));
         this.id = user.getId();
     }
 
+    // Id để lọc dữ liệu của tôi (chống IDOR).
     public UUID getId() {
         return id;
     }
