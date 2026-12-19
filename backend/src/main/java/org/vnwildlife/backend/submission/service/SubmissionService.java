@@ -3,11 +3,13 @@ package org.vnwildlife.backend.submission.service;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.web.multipart.MultipartFile;
+import org.vnwildlife.backend.species.dto.SpeciesOption;
 import org.vnwildlife.backend.submission.dto.CreateSubmissionRequest;
 import org.vnwildlife.backend.submission.dto.SubmissionResponse;
 import org.vnwildlife.backend.submission.dto.AdminSubmissionResponse;
 import org.springframework.core.io.Resource;
 
+import java.util.List;
 import java.util.UUID;
 
 public interface SubmissionService {
@@ -36,8 +38,25 @@ public interface SubmissionService {
             Pageable pageable
     );
 
+
     Page<AdminSubmissionResponse> getPendingAdminSubmissions(UUID authenticatedAdminId, Pageable pageable);
     AdminSubmissionResponse getAdminSubmission(UUID authenticatedAdminId, UUID submissionId);
-    Resource getMyImage(UUID authenticatedUserId, UUID submissionId);
     Resource getAdminImage(UUID authenticatedAdminId, UUID submissionId);
+
+    // Ô chọn Species Option: loài đang hoạt động, sắp theo tên.
+    List<SpeciesOption> getSpeciesOptions(UUID authenticatedAdminId);
+
+    // Duyệt: loài phải đang hoạt động, sai -> 400 (E402).
+    // Đã duyệt đúng loài này -> trả kết quả cũ; đã có quyết định khác -> 409 (E403).
+    // Tạo thông báo cho người gửi trong cùng transaction.
+    AdminSubmissionResponse approve(UUID authenticatedAdminId, UUID submissionId, UUID confirmedSpeciesId);
+
+
+    // Từ chối: lý do 5-500 ký tự sau khi bỏ khoảng trắng đầu/cuối, sai -> 400 (E401).
+    // Đã từ chối đúng lý do này -> trả kết quả cũ; đã có quyết định khác -> 409 (E403).
+    // Tạo thông báo cho người gửi trong cùng transaction.
+    AdminSubmissionResponse reject(UUID authenticatedAdminId, UUID submissionId, String reason);
+
+    Resource getMyImage(UUID authenticatedUserId, UUID submissionId);
+
 }

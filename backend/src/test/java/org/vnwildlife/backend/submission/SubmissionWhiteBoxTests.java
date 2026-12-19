@@ -12,6 +12,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.web.server.ResponseStatusException;
+import org.vnwildlife.backend.notification.service.NotificationService;
 import org.vnwildlife.backend.species.entity.Species;
 import org.vnwildlife.backend.species.repository.SpeciesRepository;
 import org.vnwildlife.backend.submission.dto.CreateSubmissionRequest;
@@ -73,7 +74,7 @@ class SubmissionWhiteBoxTests {
         images = mock(SubmissionImageStorage.class);
         transactions = mock(PlatformTransactionManager.class);
         service = new SubmissionServiceImpl(submissions, locations, users, species, images,
-                validator, transactions, new BigDecimal("0.70"));
+                mock(NotificationService.class), validator, transactions, new BigDecimal("0.70"));
     }
 
     @AfterEach

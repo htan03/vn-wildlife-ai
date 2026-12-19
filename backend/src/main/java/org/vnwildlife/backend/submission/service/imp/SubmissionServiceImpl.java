@@ -11,6 +11,8 @@ import org.springframework.transaction.*;
 import org.springframework.transaction.support.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
+import org.vnwildlife.backend.notification.service.NotificationService;
+import org.vnwildlife.backend.species.dto.SpeciesOption;
 import org.vnwildlife.backend.species.entity.Species;
 import org.vnwildlife.backend.species.repository.SpeciesRepository;
 import org.vnwildlife.backend.submission.SubmissionStatus;
@@ -38,9 +40,11 @@ public class SubmissionServiceImpl implements SubmissionService {
     private final BigDecimal minimumConfidence;
     private final TransactionTemplate writes;
     private final TransactionTemplate reads;
+    private final NotificationService notificationService;
 
     public SubmissionServiceImpl(SubmissionRepository submissions, SubmissionLocationRepository locations,
                                  UserRepository users, SpeciesRepository species, SubmissionImageStorage images,
+                                 NotificationService notificationService,
                                  Validator validator, PlatformTransactionManager transactionManager,
                                  @Value("${app.submissions.minimum-confidence:0.70}") BigDecimal minimumConfidence) {
         this.submissions = submissions;
@@ -48,6 +52,7 @@ public class SubmissionServiceImpl implements SubmissionService {
         this.users = users;
         this.species = species;
         this.images = images;
+        this.notificationService = notificationService;
         this.validator = validator;
         if (minimumConfidence.compareTo(BigDecimal.ZERO) < 0 || minimumConfidence.compareTo(BigDecimal.ONE) > 0) {
             throw new IllegalArgumentException("app.submissions.minimum-confidence phải lớn hơn 0 và nhỏ hơn 1");
@@ -252,6 +257,82 @@ public class SubmissionServiceImpl implements SubmissionService {
         });
     }
 
+    @Override
+    public List<SpeciesOption> getSpeciesOptions(UUID adminId) {
+        return reads.execute(status -> {
+            activeUser(adminId, true);
+            return species.findByActiveTrueOrderByDisplayNameAsc().stream()
+                    .map(SpeciesOption::from)
+                    .toList();
+        });
+    }
+
+    @Override
+    public AdminSubmissionResponse approve(UUID adminId, UUID submissionId, UUID confirmedSpeciesId) {
+        return writes.execute(status -> {
+            // 1. Chỉ admin đang hoạt động
+            User admin = activeUser(adminId, true);
+            // 2. Khóa dòng: admin khác phải chờ (REQ-19)
+            Submission submission = submissions.findForUpdate(submissionId).orElseThrow(this::notFound);
+
+            // 3. Gửi lại đúng quyết định cũ -> trả kết quả cũ, không tạo thêm thông báo
+            if (submission.getStatus() == SubmissionStatus.APPROVED
+                    && submission.getConfirmedSpecies() != null
+                    && submission.getConfirmedSpecies().getId().equals(confirmedSpeciesId)) {
+                return adminResponse(submission);
+            }
+            // 4. Đã có quyết định khác -> 409 (E403)
+            if (submission.getStatus() != SubmissionStatus.PENDING_REVIEW) {
+                throw alreadyDecided();
+            }
+
+            // 5. Loài phải tồn tại và đang hoạt động -> sai thì 400 (E402)
+            if (confirmedSpeciesId == null) {
+                throw invalidSpecies();
+            }
+            Species confirmed = species.findByIdAndActiveTrue(confirmedSpeciesId)
+                    .orElseThrow(this::invalidSpecies);
+
+            // 6. Ghi quyết định (dirty checking) + tạo thông báo trong cùng transaction (NFR-05)
+            submission.approve(confirmed, admin);
+            notificationService.createForDecision(submission);
+            return adminResponse(submission);
+        });
+    }
+
+    @Override
+    public AdminSubmissionResponse reject(UUID adminId, UUID submissionId, String reason) {
+        return writes.execute(status -> {
+            // 1. Chỉ admin đang hoạt động
+            User admin = activeUser(adminId, true);
+
+            // 2. Lý do 5-500 ký tự sau khi bỏ khoảng trắng đầu/cuối -> sai thì 400 (E401)
+            String cleaned = reason == null ? "" : reason.strip();
+            int length = cleaned.codePointCount(0, cleaned.length());
+            if (length < 5 || length > 500) {
+                throw invalidReason();
+            }
+
+            // 3. Khóa dòng: admin khác phải chờ (REQ-19)
+            Submission submission = submissions.findForUpdate(submissionId).orElseThrow(this::notFound);
+
+            // 4. Gửi lại đúng quyết định cũ (cùng lý do) -> trả kết quả cũ
+            if (submission.getStatus() == SubmissionStatus.REJECTED
+                    && cleaned.equals(submission.getRejectionReason())) {
+                return adminResponse(submission);
+            }
+            // 5. Đã có quyết định khác -> 409 (E403)
+            if (submission.getStatus() != SubmissionStatus.PENDING_REVIEW) {
+                throw alreadyDecided();
+            }
+
+            // 6. Ghi quyết định + tạo thông báo trong cùng transaction (NFR-05)
+            submission.reject(cleaned, admin);
+            notificationService.createForDecision(submission);
+            return adminResponse(submission);
+        });
+    }
+
     private User activeUser(UUID id, boolean administrator) {
         if (id == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Vui lòng đăng nhập");
         User user = users.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Tài khoản không còn tồn tại"));
@@ -288,6 +369,26 @@ public class SubmissionServiceImpl implements SubmissionService {
                 item.getUser().getDisplayName(), location);
     }
 
-    private ResponseStatusException notFound() { return new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy đóng góp"); }
-    private ResponseStatusException badRequest(String detail) { return new ResponseStatusException(HttpStatus.BAD_REQUEST, detail); }
+    private ResponseStatusException notFound() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy đóng góp");
+    }
+
+    private ResponseStatusException badRequest(String detail) {
+        return new ResponseStatusException(HttpStatus.BAD_REQUEST, detail);
+    }
+
+    // E401: lý do từ chối sai độ dài
+    private ResponseStatusException invalidReason() {
+        return badRequest("Lý do từ chối phải từ 5 đến 500 ký tự");
+    }
+
+    // E402: loài xác nhận không tồn tại hoặc đã bị ẩn
+    private ResponseStatusException invalidSpecies() {
+        return badRequest("Loài xác nhận không hợp lệ hoặc đã bị ẩn");
+    }
+
+    // E403: đóng góp đã có quyết định khác
+    private ResponseStatusException alreadyDecided() {
+        return new ResponseStatusException(HttpStatus.CONFLICT, "Đóng góp đã được xử lý với quyết định khác");
+    }
 }
