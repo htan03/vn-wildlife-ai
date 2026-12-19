@@ -41,4 +41,7 @@ public interface SpeciesRepository extends JpaRepository<Species, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from Species s where s.id = :id")
     Optional<Species> findForUpdate(@Param("id") UUID id);
+
+    // Ô chọn "Loài xác nhận" trên trang duyệt đóng góp: mọi loài đang hoạt động, sắp theo tên.
+    List<Species> findByActiveTrueOrderByDisplayNameAsc();
 }
