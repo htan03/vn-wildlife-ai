@@ -300,6 +300,43 @@ class SubmissionManagementTests {
                 .andExpect(content().string(not(containsString("Quyết định kiểm duyệt"))));
     }
 
+    // Trang admin lọc theo trạng thái: mỗi tab chỉ hiện đúng trạng thái đó, có thông tin quyết định,
+    // hàng chờ xếp gửi trước lên đầu, status sai -> 400.
+    @Test void filtersAdminListByStatusAndOrdersPendingOldestFirst() throws Exception {
+        UUID approved = UUID.fromString(send(metadata(UUID.randomUUID()), imageBytes, ownerSession, 201).get("id").asText());
+        UUID rejected = UUID.fromString(send(metadata(UUID.randomUUID()), imageBytes, ownerSession, 201).get("id").asText());
+        UUID older = UUID.fromString(send(metadata(UUID.randomUUID()), imageBytes, ownerSession, 201).get("id").asText());
+        UUID newer = UUID.fromString(send(metadata(UUID.randomUUID()), imageBytes, ownerSession, 201).get("id").asText());
+        service.approve(admin.getId(), approved, predicted.getId());
+        service.reject(admin.getId(), rejected, "Ảnh không rõ đặc điểm");
+
+        // Hàng chờ (mặc định, không truyền status): còn 2, đóng góp gửi trước đứng trước.
+        var pending = service.getAdminSubmissions(admin.getId(), SubmissionStatus.PENDING_REVIEW,
+                org.springframework.data.domain.PageRequest.of(0, 10));
+        assertEquals(List.of(older, newer), pending.getContent().stream().map(item -> item.submission().id()).toList());
+        mvc.perform(get("/admin/submissions").session(adminSession)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("2 đóng góp")))
+                .andExpect(content().string(containsString("aria-current=\"page\" class=\"active\">Chờ xem xét")));
+
+        // Tab Đã duyệt: có loài xác nhận và người duyệt; không lẫn đóng góp bị từ chối.
+        mvc.perform(get("/admin/submissions").param("status", "APPROVED").session(adminSession)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("1 đóng góp")))
+                .andExpect(content().string(containsString("Loài xác nhận: Loài AI dự đoán")))
+                .andExpect(content().string(containsString("Bởi Người kiểm thử")))
+                .andExpect(content().string(not(containsString("Lý do:"))));
+
+        // Tab Đã từ chối: có lý do; trang chi tiết hiện người quyết định và lý do, nút quay về đúng tab.
+        mvc.perform(get("/admin/submissions").param("status", "REJECTED").session(adminSession)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Lý do: Ảnh không rõ đặc điểm")));
+        mvc.perform(get("/admin/submissions/" + rejected).session(adminSession)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Lý do từ chối")))
+                .andExpect(content().string(containsString("/admin/submissions?status=REJECTED")));
+
+        // Trạng thái không có trong enum -> 400; người dùng thường không xem được tab nào.
+        mvc.perform(get("/admin/submissions").param("status", "abc").session(adminSession)).andExpect(status().isBadRequest());
+        mvc.perform(get("/admin/submissions").param("status", "APPROVED").session(ownerSession)).andExpect(status().isForbidden());
+    }
+
     private Map<String,Object> metadata(UUID clientId) {
         Map<String,Object> body = new LinkedHashMap<>();
         body.put("clientSubmissionId", clientId); body.put("capturedAt", "2025-01-01T00:00:00Z");

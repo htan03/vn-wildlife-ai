@@ -44,6 +44,9 @@ public class SubmissionController {
         return imageResponse(service.getMyImage(principal.getId(), id));
     }
 
+    // Dùng chung cho mọi danh sách đóng góp (app, API admin, trang web admin): kiểm tra page/size từ URL.
+    // Không ghi public/private (phạm vi package) nên chỉ các controller cùng package (AdminSubmissionController,
+    // SubmissionPageController) gọi lại được. Sắp xếp do service quyết định, không lấy từ URL.
     static PageRequest paging(int page, int size) {
         if (page < 0 || size < 1 || size > 100) {
             throw new org.springframework.web.server.ResponseStatusException(HttpStatus.BAD_REQUEST, "page phải >= 0, size từ 1 đến 100");
@@ -51,6 +54,8 @@ public class SubmissionController {
         return PageRequest.of(page, size);
     }
 
+    // Trả ảnh với header an toàn: không cho trình duyệt/proxy lưu cache (ảnh riêng tư),
+    // nosniff để trình duyệt không đoán sai kiểu file.
     static ResponseEntity<Resource> imageResponse(Resource image) {
         return ResponseEntity.ok().contentType(image.getFilename().endsWith(".png") ? MediaType.IMAGE_PNG : MediaType.IMAGE_JPEG)
                 .header(HttpHeaders.CACHE_CONTROL, "private, no-store")

@@ -8,6 +8,7 @@ import org.vnwildlife.backend.submission.dto.CreateSubmissionRequest;
 import org.vnwildlife.backend.submission.dto.SubmissionResponse;
 import org.vnwildlife.backend.submission.dto.AdminSubmissionResponse;
 import org.springframework.core.io.Resource;
+import org.vnwildlife.backend.submission.SubmissionStatus;
 
 import java.util.List;
 import java.util.UUID;
@@ -39,8 +40,16 @@ public interface SubmissionService {
     );
 
 
+    // Hàng chờ cho API admin (/api/admin/submissions/pending): chỉ PENDING_REVIEW, mới gửi lên đầu.
     Page<AdminSubmissionResponse> getPendingAdminSubmissions(UUID authenticatedAdminId, Pageable pageable);
+
+    // Trang web admin lọc theo trạng thái (tab Chờ xem xét / Đã duyệt / Đã từ chối).
+    // Chờ xem xét: gửi trước xếp trước (xử lý theo thứ tự đến). Đã quyết định: quyết định mới nhất lên đầu.
+    Page<AdminSubmissionResponse> getAdminSubmissions(UUID authenticatedAdminId, SubmissionStatus status, Pageable pageable);
+
+    // Chi tiết một đóng góp bất kỳ trạng thái (kèm vị trí GPS, thông tin quyết định); không có -> 404.
     AdminSubmissionResponse getAdminSubmission(UUID authenticatedAdminId, UUID submissionId);
+    // Ảnh gốc của đóng góp cho admin xem khi kiểm duyệt.
     Resource getAdminImage(UUID authenticatedAdminId, UUID submissionId);
 
     // Ô chọn Species Option: loài đang hoạt động, sắp theo tên.

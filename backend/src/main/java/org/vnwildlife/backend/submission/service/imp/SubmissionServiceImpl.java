@@ -201,6 +201,7 @@ public class SubmissionServiceImpl implements SubmissionService {
         return stored.equals(incoming) || stored.equals(incoming.plusNanos(500).truncatedTo(ChronoUnit.MICROS));
     }
 
+    // App: danh sách đóng góp của chính người đăng nhập (lọc theo user_id lấy từ JWT).
     @Override
     public Page<SubmissionResponse> getMySubmissions(UUID userId, Pageable pageable) {
         return reads.execute(status -> {
@@ -209,6 +210,7 @@ public class SubmissionServiceImpl implements SubmissionService {
         });
     }
 
+    // App: chi tiết một đóng góp của mình; của người khác -> 404 (owned dùng findByIdAndUser_Id).
     @Override
     public SubmissionResponse getMySubmission(UUID userId, UUID submissionId) {
         return reads.execute(status -> {
@@ -217,6 +219,7 @@ public class SubmissionServiceImpl implements SubmissionService {
         });
     }
 
+    // Hàng chờ dạng rút gọn (không có thông tin người gửi/vị trí).
     @Override
     public Page<SubmissionResponse> getPendingSubmissions(UUID adminId, Pageable pageable) {
         return reads.execute(status -> {
@@ -225,6 +228,7 @@ public class SubmissionServiceImpl implements SubmissionService {
         });
     }
 
+    // API admin: hàng chờ, giữ nguyên thứ tự cũ (mới gửi lên đầu) để không đổi hành vi của API đang có.
     @Override
     public Page<AdminSubmissionResponse> getPendingAdminSubmissions(UUID adminId, Pageable pageable) {
         return reads.execute(status -> {
@@ -233,6 +237,27 @@ public class SubmissionServiceImpl implements SubmissionService {
         });
     }
 
+    // Trang web admin lọc theo trạng thái. Mỗi tab có thứ tự riêng (xem orderFor).
+    @Override
+    public Page<AdminSubmissionResponse> getAdminSubmissions(UUID adminId, SubmissionStatus status, Pageable pageable) {
+        if (status == null) throw badRequest("Thiếu trạng thái cần lọc");
+        return reads.execute(tx -> {
+            activeUser(adminId, true);
+            return submissions.findByStatus(status, page(pageable, orderFor(status))).map(this::adminResponse);
+        });
+    }
+
+    // Thứ tự theo tab:
+    // - Chờ xem xét: gửi trước đứng trước (ai gửi trước được xử lý trước, không ai bị bỏ quên ở cuối).
+    // - Đã duyệt / Đã từ chối: vừa quyết định đứng trước (admin thường tra lại các quyết định gần đây).
+    // id là tiêu chí phụ để thứ tự luôn cố định khi hai dòng trùng thời điểm (phân trang không lặp/mất dòng).
+    private Sort orderFor(SubmissionStatus status) {
+        return status == SubmissionStatus.PENDING_REVIEW
+                ? Sort.by(Sort.Direction.ASC, "submittedAt", "id")
+                : Sort.by(Sort.Direction.DESC, "reviewedAt", "id");
+    }
+
+    // Trang chi tiết admin: mọi trạng thái đều xem được (để tra lại quyết định cũ).
     @Override
     public AdminSubmissionResponse getAdminSubmission(UUID adminId, UUID submissionId) {
         return reads.execute(status -> {
@@ -333,6 +358,8 @@ public class SubmissionServiceImpl implements SubmissionService {
         });
     }
 
+    // Cửa kiểm tra đầu tiên của mọi hàm: tài khoản còn tồn tại (401), đang hoạt động (403),
+    // và nếu administrator = true thì phải là ADMIN (403). Chặn cả khi phiên/token cũ vẫn còn hạn.
     private User activeUser(UUID id, boolean administrator) {
         if (id == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Vui lòng đăng nhập");
         User user = users.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Tài khoản không còn tồn tại"));
@@ -341,18 +368,27 @@ public class SubmissionServiceImpl implements SubmissionService {
         return user;
     }
 
+    // Phân trang mặc định: mới gửi lên đầu (dùng cho "Đóng góp của tôi" và các API cũ).
     private Pageable page(Pageable requested) {
+        return page(requested, Sort.by(Sort.Direction.DESC, "submittedAt", "id"));
+    }
+
+    // Kiểm tra page/size rồi gắn thứ tự do SERVER chọn. Không dùng sort client gửi lên
+    // (tránh sắp theo cột tùy ý/không có index). ID là khóa phụ khi thời điểm bằng nhau.
+    private Pageable page(Pageable requested, Sort sort) {
         if (requested == null || requested.isUnpaged() || requested.getPageNumber() < 0 || requested.getPageSize() < 1 || requested.getPageSize() > 100) {
             throw badRequest("page phải >= 0, size từ 1 đến 100");
         }
-        // Không nhận tên cột sắp xếp tùy ý; ID là khóa phụ khi submittedAt bằng nhau.
-        return PageRequest.of(requested.getPageNumber(), requested.getPageSize(), Sort.by(Sort.Direction.DESC, "submittedAt", "id"));
+        return PageRequest.of(requested.getPageNumber(), requested.getPageSize(), sort);
     }
 
+    // Tìm đóng góp "của tôi": không có hoặc của người khác đều ra cùng một lỗi 404.
     private Submission owned(UUID userId, UUID id) {
         return submissions.findByIdAndUser_Id(id, userId).orElseThrow(this::notFound);
     }
 
+    // Entity -> DTO chung. administrator quyết định đường dẫn ảnh: admin xem qua /api/admin/...,
+    // người dùng qua /api/me/... (mỗi đường có kiểm tra quyền riêng).
     private SubmissionResponse response(Submission item, boolean administrator) {
         Species confirmed = item.getConfirmedSpecies();
         return new SubmissionResponse(item.getId(), item.getClientSubmissionId(), item.getModelVersion(),
@@ -362,13 +398,18 @@ public class SubmissionServiceImpl implements SubmissionService {
                 (administrator ? "/api/admin/submissions/" : "/api/me/submissions/") + item.getId() + "/image");
     }
 
+    // Entity -> DTO admin: thêm người gửi, vị trí GPS (bảng riêng submission_locations) và thông tin quyết định.
+    // Phải gọi trong transaction vì đọc các quan hệ LAZY (user, reviewedBy).
     private AdminSubmissionResponse adminResponse(Submission item) {
         var location = locations.findById(item.getId()).map(value -> new AdminSubmissionResponse.Location(
                 value.getLatitude(), value.getLongitude(), value.getAccuracyMeters(), value.getRecordedAt())).orElse(null);
+        User reviewer = item.getReviewedBy(); // null khi còn chờ duyệt
         return new AdminSubmissionResponse(response(item, true), item.getUser().getId(), item.getUser().getEmail(),
-                item.getUser().getDisplayName(), location);
+                item.getUser().getDisplayName(), location,
+                item.getRejectionReason(), reviewer == null ? null : reviewer.getDisplayName(), item.getReviewedAt());
     }
 
+    // Hàm phụ tạo lỗi: trả về (không tự ném) để dùng được cả "throw notFound()" lẫn ".orElseThrow(this::notFound)".
     private ResponseStatusException notFound() {
         return new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy đóng góp");
     }

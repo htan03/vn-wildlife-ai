@@ -14,7 +14,8 @@
           <p th:text="${item.submission.confirmedSpeciesName != null
                 ? 'Loài được xác nhận: ' + item.submission.confirmedSpeciesName
                 : 'Dự đoán AI — chưa xác nhận'}">Dự đoán AI — chưa xác nhận</p></div>
-        <a class="button submission-button" th:href="@{/admin/submissions}">Về hàng chờ</a>
+        <!-- Quay về đúng tab của đóng góp này (đang ở tab Đã duyệt thì về Đã duyệt, không nhảy về hàng chờ). -->
+        <a class="button submission-button" th:href="@{/admin/submissions(status=${item.submission.status})}">Về danh sách</a>
       </section>
       <!-- Thông báo sau khi bấm Duyệt/Từ chối bị lỗi (flash attribute từ SubmissionPageController). -->
       <p class="notice notice-error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></p>
@@ -35,6 +36,12 @@
           </dd></div>
           <div><dt>Thời điểm chụp</dt><dd th:text="${item.submission.capturedAt}"></dd></div>
           <div><dt>Thời điểm gửi lên server</dt><dd th:text="${item.submission.submittedAt}"></dd></div>
+          <!-- Thông tin quyết định: chỉ có khi đã duyệt/từ chối (reviewedAt != null). -->
+          <th:block th:if="${item.reviewedAt != null}">
+            <div><dt>Người quyết định</dt><dd th:text="${item.reviewerDisplayName}"></dd></div>
+            <div><dt>Thời điểm quyết định</dt><dd th:text="${item.reviewedAt}"></dd></div>
+            <div th:if="${item.rejectionReason != null}"><dt>Lý do từ chối</dt><dd th:text="${item.rejectionReason}"></dd></div>
+          </th:block>
         </dl>
       </section>
       <!-- KHU VỰC QUYẾT ĐỊNH (REQ-18): chỉ hiện khi đóng góp còn chờ duyệt.

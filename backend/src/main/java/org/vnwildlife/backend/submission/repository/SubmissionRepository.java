@@ -2,6 +2,7 @@ package org.vnwildlife.backend.submission.repository;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.vnwildlife.backend.submission.SubmissionStatus;
 import org.vnwildlife.backend.submission.entity.Submission;
@@ -13,13 +14,24 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+// Spring Data tự sinh SQL từ tên hàm (derived query); dấu "_" nghĩa là đi vào quan hệ (User_Id = user.id).
 public interface SubmissionRepository extends JpaRepository<Submission, UUID> {
+    // "Đóng góp của tôi" (app): chỉ lấy đóng góp của người đang đăng nhập, có phân trang.
     Page<Submission> findByUser_Id(UUID userId, Pageable pageable);
+
+    // Chi tiết đóng góp của tôi: thêm điều kiện user_id để người khác không xem được (chống IDOR -> 404).
     Optional<Submission> findByIdAndUser_Id(UUID id, UUID userId);
+
+    // Chống gửi trùng: cùng người + cùng mã đóng góp trên thiết bị thì coi là một đóng góp (gửi lại an toàn).
     Optional<Submission> findByUser_IdAndClientSubmissionId(
             UUID userId,
             UUID clientSubmissionId
     );
+
+    // Trang admin: lọc đóng góp theo trạng thái (Chờ xem xét / Đã duyệt / Đã từ chối), có phân trang.
+    // @EntityGraph tải sẵn bằng JOIN các quan hệ mà bảng admin hiển thị (người gửi, loài dự đoán, loài xác nhận,
+    // người duyệt). Không có nó, mỗi dòng phát thêm 3-4 câu SELECT (lỗi N+1, xem Bước 5 phần thông báo).
+    @EntityGraph(attributePaths = {"user", "predictedSpecies", "confirmedSpecies", "reviewedBy"})
     Page<Submission> findByStatus(
             SubmissionStatus status,
             Pageable pageable

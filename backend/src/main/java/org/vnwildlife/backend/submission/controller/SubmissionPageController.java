@@ -7,32 +7,45 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.vnwildlife.backend.auth.UserPrincipal;
+import org.vnwildlife.backend.submission.SubmissionStatus;
 import org.vnwildlife.backend.submission.service.SubmissionService;
 import java.util.UUID;
 
+// @Controller (không có Rest): hàm trả về TÊN TEMPLATE Thymeleaf hoặc "redirect:...", không trả JSON.
+// Toàn bộ /admin/** đã được SecurityConfig giới hạn cho ADMIN (session + CSRF).
 @Controller
 @RequestMapping("/admin/submissions")
 public class SubmissionPageController {
     private final SubmissionService service;
     public SubmissionPageController(SubmissionService service) { this.service = service; }
 
+    // @ModelAttribute: chạy TRƯỚC mọi hàm của controller này, bỏ sẵn dữ liệu dùng chung vào Model
+    // (email hiện trên thanh trên cùng, tiêu đề trang) để không phải lặp lại ở từng hàm.
     @ModelAttribute
     public void common(Model model, @AuthenticationPrincipal UserPrincipal principal) {
         model.addAttribute("email", principal.getUsername());
         model.addAttribute("pageTitle", "Đóng góp");
     }
 
+    // Danh sách đóng góp theo tab trạng thái: /admin/submissions?status=APPROVED&page=0&size=20.
+    // Không truyền status -> tab "Chờ xem xét" (giữ nguyên hành vi cũ, các nút "Về hàng chờ" vẫn đúng).
+    // status sai (ví dụ ?status=abc) -> Spring không đổi được sang enum -> 400.
     @GetMapping
     public String list(@AuthenticationPrincipal UserPrincipal principal, Model model,
+                       @RequestParam(defaultValue = "PENDING_REVIEW") SubmissionStatus status,
                        @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
-        var result = service.getPendingAdminSubmissions(principal.getId(), SubmissionController.paging(page, size));
+        var result = service.getAdminSubmissions(principal.getId(), status, SubmissionController.paging(page, size));
+        // Đang ở trang 3 mà số đóng góp giảm (vừa duyệt bớt) -> trang 3 trống: lùi về trang cuối còn dữ liệu.
         if (page > 0 && page >= result.getTotalPages()) {
-            result = service.getPendingAdminSubmissions(principal.getId(), SubmissionController.paging(Math.max(0, result.getTotalPages() - 1), size));
+            result = service.getAdminSubmissions(principal.getId(), status,
+                    SubmissionController.paging(Math.max(0, result.getTotalPages() - 1), size));
         }
         model.addAttribute("submissionPage", result);
+        model.addAttribute("status", status); // template dùng để tô đậm tab đang chọn và giữ status khi chuyển trang
         return "admin/submissions/list";
     }
 
+    // Trang chi tiết: xem được mọi trạng thái; khu vực Duyệt/Từ chối chỉ hiện khi còn chờ (xem detail.html).
     @GetMapping("/{id}")
     public String detail(@AuthenticationPrincipal UserPrincipal principal, @PathVariable UUID id, Model model) {
         model.addAttribute("item", service.getAdminSubmission(principal.getId(), id));

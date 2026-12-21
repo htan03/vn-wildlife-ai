@@ -26,6 +26,14 @@
 .submission-page .submission-decision .button-primary { background: var(--green); color: #fff; border-color: var(--green); }
 /* Nút Từ chối dùng màu đất (clay) để phân biệt với nút Duyệt màu xanh. */
 .submission-page .submission-button-danger { color: var(--clay); border-color: var(--clay); }
+/* Thanh tab lọc trạng thái trên trang danh sách. Tab đang chọn có gạch chân màu xanh. */
+.submission-page .submission-tabs { display: flex; gap: 6px; margin: 0 0 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.submission-page .submission-tabs a { padding: 10px 16px; color: var(--muted); font-weight: 700; font-size: 12px; border-bottom: 3px solid transparent; margin-bottom: -1px; }
+.submission-page .submission-tabs a:hover { color: var(--green); }
+.submission-page .submission-tabs a.active { color: var(--green); border-bottom-color: var(--green); }
+/* Nhãn trạng thái: chờ = vàng (mặc định ở trên), đã duyệt = xanh, đã từ chối = màu đất. */
+.submission-page .submission-status.is-approved { background: #edf4e9; color: #39644a; }
+.submission-page .submission-status.is-rejected { background: #fbefea; color: #963c2d; }
 @media (max-width: 760px) {
   .submission-page .submission-detail, .submission-page .submission-fields,
   .submission-page .submission-decision-grid { grid-template-columns: 1fr; }
