@@ -12,6 +12,8 @@
         <div><p class="eyebrow">ĐÓNG GÓP / HÀNG CHỜ</p><h1>Đóng góp ảnh</h1>
           <p>Các ảnh đang chờ quản trị viên kiểm chứng. Dự đoán AI chưa phải kết luận xác nhận.</p></div>
       </section>
+      <!-- Kết quả sau khi bấm Duyệt/Từ chối (flash attribute: chỉ hiện đúng 1 lần sau khi chuyển hướng). -->
+      <p class="notice notice-success" role="status" th:if="${successMessage}" th:text="${successMessage}"></p>
       <section class="panel">
         <div class="panel-heading"><div><p class="section-number">PENDING_REVIEW</p><h2>Chờ xem xét</h2></div>
           <span class="panel-count" th:text="${submissionPage.totalElements + ' đóng góp'}"></span></div>

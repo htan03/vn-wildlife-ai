@@ -13,6 +13,20 @@
 .submission-page dt { font-size: 11px; color: var(--muted); margin-bottom: 7px; }
 .submission-page dd { margin: 0; line-height: 1.7; overflow-wrap: anywhere; }
 .submission-page .submission-location h2 { margin-top: 0; font-family: var(--serif); font-weight: 400; }
+/* Khu vực Duyệt / Từ chối trên trang chi tiết: hai form đặt cạnh nhau, màn hình hẹp thì xếp dọc. */
+.submission-page .submission-decision { padding: 24px; margin-bottom: 20px; }
+.submission-page .submission-decision h2 { margin-top: 0; font-family: var(--serif); font-weight: 400; }
+.submission-page .submission-decision-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; }
+.submission-page .submission-decision form { display: flex; flex-direction: column; gap: 10px; }
+.submission-page .submission-decision h3 { margin: 0; font-size: 14px; }
+.submission-page .submission-decision label { font-size: 11px; color: var(--muted); }
+.submission-page .submission-decision select,
+.submission-page .submission-decision textarea { width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); font: inherit; color: var(--ink); }
+.submission-page .submission-decision .button { align-self: flex-start; }
+.submission-page .submission-decision .button-primary { background: var(--green); color: #fff; border-color: var(--green); }
+/* Nút Từ chối dùng màu đất (clay) để phân biệt với nút Duyệt màu xanh. */
+.submission-page .submission-button-danger { color: var(--clay); border-color: var(--clay); }
 @media (max-width: 760px) {
-  .submission-page .submission-detail, .submission-page .submission-fields { grid-template-columns: 1fr; }
+  .submission-page .submission-detail, .submission-page .submission-fields,
+  .submission-page .submission-decision-grid { grid-template-columns: 1fr; }
 }

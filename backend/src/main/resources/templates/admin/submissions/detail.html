@@ -10,9 +10,14 @@
     <main class="page-main" id="pageMain">
       <section class="page-heading">
         <div><p class="eyebrow">ĐÓNG GÓP / CHI TIẾT</p><h1 th:text="${item.submission.predictedSpeciesName}">Chi tiết đóng góp</h1>
-          <p>Dự đoán AI — chưa xác nhận</p></div>
+          <!-- Đã duyệt thì hiện loài admin xác nhận; còn lại nhắc đây chỉ là dự đoán của AI. -->
+          <p th:text="${item.submission.confirmedSpeciesName != null
+                ? 'Loài được xác nhận: ' + item.submission.confirmedSpeciesName
+                : 'Dự đoán AI — chưa xác nhận'}">Dự đoán AI — chưa xác nhận</p></div>
         <a class="button submission-button" th:href="@{/admin/submissions}">Về hàng chờ</a>
       </section>
+      <!-- Thông báo sau khi bấm Duyệt/Từ chối bị lỗi (flash attribute từ SubmissionPageController). -->
+      <p class="notice notice-error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></p>
       <section class="panel submission-detail">
         <img class="submission-photo" th:src="@{${item.submission.imageUrl}}" alt="Ảnh đóng góp cần kiểm chứng">
         <dl class="submission-fields">
@@ -21,10 +26,45 @@
           <div><dt>Loài AI dự đoán</dt><dd th:text="${item.submission.predictedSpeciesName}"></dd></div>
           <div><dt>Confidence tham khảo</dt><dd th:text="${#numbers.formatDecimal(item.submission.confidence * 100, 1, 1) + '%'}"></dd></div>
           <div><dt>Phiên bản mô hình</dt><dd th:text="${item.submission.modelVersion}"></dd></div>
-          <div><dt>Trạng thái</dt><dd th:text="${item.submission.status}"></dd></div>
+          <!-- Đổi mã trạng thái (enum) sang chữ tiếng Việt cho admin dễ đọc. -->
+          <div><dt>Trạng thái</dt><dd th:switch="${item.submission.status.name()}">
+            <span th:case="'PENDING_REVIEW'">Chờ xem xét</span>
+            <span th:case="'APPROVED'">Đã duyệt</span>
+            <span th:case="'REJECTED'">Đã từ chối</span>
+            <span th:case="*" th:text="${item.submission.status}"></span>
+          </dd></div>
           <div><dt>Thời điểm chụp</dt><dd th:text="${item.submission.capturedAt}"></dd></div>
           <div><dt>Thời điểm gửi lên server</dt><dd th:text="${item.submission.submittedAt}"></dd></div>
         </dl>
+      </section>
+      <!-- KHU VỰC QUYẾT ĐỊNH (REQ-18): chỉ hiện khi đóng góp còn chờ duyệt.
+           th:action tự chèn ô ẩn _csrf, nên form POST qua được lớp CSRF của SecurityConfig. -->
+      <section class="panel submission-decision" th:if="${item.submission.status.name() == 'PENDING_REVIEW'}">
+        <h2>Quyết định kiểm duyệt</h2>
+        <div class="submission-decision-grid">
+          <!-- Duyệt: chọn loài xác nhận. Mặc định chọn sẵn loài AI dự đoán; admin đổi được nếu AI nhầm. -->
+          <form method="post" th:action="@{/admin/submissions/{id}/approve(id=${item.submission.id})}">
+            <h3>Duyệt</h3>
+            <label for="speciesId">Loài xác nhận</label>
+            <select id="speciesId" name="speciesId" required>
+              <option value="">-- Chọn loài --</option>
+              <option th:each="option : ${speciesOptions}"
+                      th:value="${option.id}" th:text="${option.displayName}"
+                      th:selected="${option.id == item.submission.predictedSpeciesId}"></option>
+            </select>
+            <button class="button button-primary submission-button" type="submit">Duyệt đóng góp</button>
+          </form>
+
+          <!-- Từ chối: nhập lý do 5-500 ký tự. minlength/maxlength chỉ để báo sớm trên trình duyệt;
+               server vẫn tự kiểm tra lại (E401). reasonDraft giữ lại chữ đã gõ khi bị báo lỗi. -->
+          <form method="post" th:action="@{/admin/submissions/{id}/reject(id=${item.submission.id})}">
+            <h3>Từ chối</h3>
+            <label for="reason">Lý do (5–500 ký tự, người gửi sẽ đọc được)</label>
+            <textarea id="reason" name="reason" rows="4" minlength="5" maxlength="500" required
+                      th:text="${reasonDraft}"></textarea>
+            <button class="button submission-button submission-button-danger" type="submit">Từ chối đóng góp</button>
+          </form>
+        </div>
       </section>
       <section class="panel submission-location">
         <h2>Vị trí riêng tư</h2>

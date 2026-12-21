@@ -10,6 +10,7 @@ import org.springframework.mock.web.*;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.test.context.*;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -19,6 +20,8 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import org.vnwildlife.backend.auth.UserPrincipal;
 import org.vnwildlife.backend.auth.service.JwtTokenService;
+import org.vnwildlife.backend.notification.enums.NotificationType;
+import org.vnwildlife.backend.notification.repository.NotificationRepository;
 import org.vnwildlife.backend.species.entity.Species;
 import org.vnwildlife.backend.species.repository.SpeciesRepository;
 import org.vnwildlife.backend.submission.dto.*;
@@ -66,6 +69,7 @@ class SubmissionManagementTests {
     @Autowired SubmissionRepository submissions;
     @Autowired SubmissionService service;
     @Autowired JwtTokenService tokens;
+    @Autowired NotificationRepository notifications;
     @MockitoSpyBean SubmissionLocationRepository locations;
     @MockitoSpyBean SubmissionImageStorage images;
     private final JsonMapper json = JsonMapper.builder().build();
@@ -79,7 +83,8 @@ class SubmissionManagementTests {
         try (var connection = dataSource.getConnection()) {
             assertTrue(connection.getMetaData().getURL().startsWith("jdbc:h2:mem:submission_tests"));
         }
-        locations.deleteAll(); submissions.deleteAll(); users.deleteAll(); species.deleteAll();
+        // Thông báo tham chiếu tới đóng góp và người dùng nên phải xóa trước.
+        notifications.deleteAll(); locations.deleteAll(); submissions.deleteAll(); users.deleteAll(); species.deleteAll();
         try (var files = Files.list(imageDirectory)) { for (Path path : files.toList()) Files.delete(path); }
         owner = account("owner@example.test", UserRole.USER);
         other = account("other@example.test", UserRole.USER);
@@ -223,6 +228,76 @@ class SubmissionManagementTests {
         mvc.perform(get("/admin/submissions/"+id).session(adminSession)).andExpect(status().isOk())
                 .andExpect(content().string(containsString("10.75"))).andExpect(content().string(containsString("owner@example.test")));
         mvc.perform(get("/api/me/submissions").header("Authorization", bearer(owner)).param("size", "101")).andExpect(status().isBadRequest());
+    }
+
+    // REQ-18/19/20: duyệt và từ chối từ trang admin (form POST + CSRF), mỗi quyết định tạo đúng 1 thông báo.
+    @Test void approvesAndRejectsFromAdminPageAndCreatesOneNotificationPerDecision() throws Exception {
+        UUID first = UUID.fromString(send(metadata(UUID.randomUUID()), imageBytes, ownerSession, 201).get("id").asText());
+        UUID second = UUID.fromString(send(metadata(UUID.randomUUID()), imageBytes, ownerSession, 201).get("id").asText());
+
+        // Trang chi tiết có khu vực quyết định; loài AI dự đoán được chọn sẵn.
+        var page = mvc.perform(get("/admin/submissions/" + first).session(adminSession)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Quyết định kiểm duyệt")))
+                .andExpect(content().string(containsString("selected=\"selected\">Loài AI dự đoán"))).andReturn();
+        CsrfToken csrf = (CsrfToken) page.getRequest().getAttribute(CsrfToken.class.getName());
+
+        // Thiếu CSRF hoặc không phải admin thì bị chặn, không ghi gì.
+        mvc.perform(post("/admin/submissions/" + first + "/approve").session(adminSession)
+                .param("speciesId", predicted.getId().toString())).andExpect(status().isForbidden());
+        mvc.perform(post("/admin/submissions/" + first + "/approve").session(ownerSession)
+                .header(csrf.getHeaderName(), csrf.getToken())
+                .param("speciesId", predicted.getId().toString())).andExpect(status().isForbidden());
+        assertEquals(0, notifications.count());
+
+        // Duyệt -> về hàng chờ kèm thông báo xanh; tạo 1 thông báo APPROVED cho người gửi.
+        mvc.perform(post("/admin/submissions/" + first + "/approve").session(adminSession)
+                        .header(csrf.getHeaderName(), csrf.getToken()).param("speciesId", predicted.getId().toString()))
+                .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/admin/submissions"))
+                .andExpect(flash().attribute("successMessage", containsString("Đã duyệt")));
+        assertEquals(SubmissionStatus.APPROVED, submissions.findById(first).orElseThrow().getStatus());
+        assertEquals(1, notifications.count());
+
+        // REQ-19: bấm Duyệt lần nữa với cùng loài -> thành công, KHÔNG tạo thêm thông báo.
+        mvc.perform(post("/admin/submissions/" + first + "/approve").session(adminSession)
+                        .header(csrf.getHeaderName(), csrf.getToken()).param("speciesId", predicted.getId().toString()))
+                .andExpect(redirectedUrl("/admin/submissions"));
+        assertEquals(1, notifications.count());
+
+        // REQ-19: đã duyệt rồi lại Từ chối -> 409 (E403) hiện trên trang chi tiết, trạng thái giữ nguyên.
+        mvc.perform(post("/admin/submissions/" + first + "/reject").session(adminSession)
+                        .header(csrf.getHeaderName(), csrf.getToken()).param("reason", "Ảnh quá mờ để xác nhận"))
+                .andExpect(redirectedUrl("/admin/submissions/" + first))
+                .andExpect(flash().attribute("errorMessage", containsString("quyết định khác")));
+        assertEquals(SubmissionStatus.APPROVED, submissions.findById(first).orElseThrow().getStatus());
+
+        // E402: loài không tồn tại; E401: lý do quá ngắn (sau khi bỏ khoảng trắng). Chữ đã gõ được giữ lại.
+        mvc.perform(post("/admin/submissions/" + second + "/approve").session(adminSession)
+                        .header(csrf.getHeaderName(), csrf.getToken()).param("speciesId", UUID.randomUUID().toString()))
+                .andExpect(flash().attribute("errorMessage", containsString("Loài xác nhận không hợp lệ")));
+        mvc.perform(post("/admin/submissions/" + second + "/reject").session(adminSession)
+                        .header(csrf.getHeaderName(), csrf.getToken()).param("reason", "   ab   "))
+                .andExpect(redirectedUrl("/admin/submissions/" + second))
+                .andExpect(flash().attribute("errorMessage", containsString("5 đến 500")))
+                .andExpect(flash().attribute("reasonDraft", "   ab   "));
+        assertEquals(1, notifications.count());
+
+        // Từ chối hợp lệ -> lý do được lưu đã bỏ khoảng trắng, tạo thông báo REJECTED.
+        mvc.perform(post("/admin/submissions/" + second + "/reject").session(adminSession)
+                        .header(csrf.getHeaderName(), csrf.getToken()).param("reason", "  Ảnh quá mờ để xác nhận  "))
+                .andExpect(redirectedUrl("/admin/submissions"))
+                .andExpect(flash().attribute("successMessage", containsString("Đã từ chối")));
+        assertEquals("Ảnh quá mờ để xác nhận", submissions.findById(second).orElseThrow().getRejectionReason());
+        assertEquals(NotificationType.REJECTED, notifications.findAll().stream()
+                .filter(n -> n.getSubmission().getId().equals(second)).findFirst().orElseThrow().getType());
+
+        // Người gửi thấy đủ 2 thông báo chưa đọc qua API của app (REQ-20); trang chi tiết không còn form.
+        mvc.perform(get("/api/me/notifications").header("Authorization", bearer(owner))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2)).andExpect(jsonPath("$.unreadCount").value(2))
+                .andExpect(content().string(containsString("Lý do: Ảnh quá mờ để xác nhận")))
+                .andExpect(content().string(containsString("Loài được xác nhận: Loài AI dự đoán.")));
+        mvc.perform(get("/admin/submissions/" + first).session(adminSession)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Loài được xác nhận: Loài AI dự đoán")))
+                .andExpect(content().string(not(containsString("Quyết định kiểm duyệt"))));
     }
 
     private Map<String,Object> metadata(UUID clientId) {
