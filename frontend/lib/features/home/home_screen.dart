@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -10,6 +11,12 @@ import 'home_styles.dart';
 import 'widgets/home_navigation_bar.dart';
 import 'widgets/home_overview.dart';
 import 'widgets/home_tiles.dart';
+
+import 'package:flutter_onnxruntime/flutter_onnxruntime.dart';
+
+import '../recognition/wildlife_model_loader.dart';
+import '../recognition/wildlife_image_preprocessor.dart';
+import '../recognition/wildlife_output_decoder.dart';
 
 const _forest = AppColors.forest;
 const _surface = AppColors.surface;
@@ -135,11 +142,83 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _openCamera() => _showDetails(
-    'Ghi nhận mới',
-    'Đây là vị trí mở camera. Ở bước tiếp theo, bạn sẽ có thể '
-        'chụp ảnh để nhận gợi ý loài và gửi đóng góp.',
-  );
+  void _openCamera() async {
+    final loader = ModelLoader();
+    OrtSession? session;
+    try {
+      session = await loader.load();
+      const samplePath =
+          'assets/samples/Buom_Khe_720450598_jpg.rf.8d7787aaad8c6409f470ee89e174d056.jpg';
+      // Đọc một file tĩnh đã khai báo trong pubspec.yaml (rootBundle.load)
+      final asset = await rootBundle.load(samplePath);
+      // Lấy đúng vùng dữ liệu của file dưới dạng Uint8List.
+      final imageBytes = asset.buffer.asUint8List(
+        asset.offsetInBytes, // vị trí
+        asset.lengthInBytes, // độ dài
+      );
+      // Giải mã, letterbox, sắp xếp CHW và chuẩn hóa màu
+      final preprocessor = ImagePreprocessor();
+      final inputData = preprocessor.prepare(imageBytes);
+
+      debugPrint('Image bytes: ${imageBytes.length}');
+      debugPrint('Input elements: ${inputData.length}');
+      debugPrint('First values: ${inputData.take(6).toList()}');
+
+      // Bọc mảng Float32List thành đối tượng Tensor (OrtValue)
+      final inputTensor = await OrtValue.fromList(inputData, [1, 3, 640, 640]);
+
+      try {
+        debugPrint('Tensor type: ${inputTensor.dataType}');
+        debugPrint('Tensor shape: ${inputTensor.shape}');
+
+        final outputs = await session.run({'images': inputTensor});
+
+        try {
+          debugPrint('Output names: ${outputs.keys.toList()}');
+          // lấy tensor đầu ra
+          final output = outputs['output0'];
+          if (output == null) throw StateError('Kết quả không được trả về');
+          debugPrint('Output type: ${output.dataType}');
+          debugPrint('Output shape: ${output.shape}');
+
+          // Đọc dữ liệu đầu ra thành mảng 1 chiều
+          final rawOutput = await output.asFlattenedList();
+          debugPrint('Output elements: ${rawOutput.length}');
+          debugPrint('First output values: ${rawOutput.take(6).toList()}');
+
+          // debug:
+          final decoder = OutputDecoder();
+          final candidates = decoder.decode(rawOutput);
+
+          debugPrint('Candidates before NMS: ${candidates.length}');
+
+          for (final candidate in candidates.take(10)) {
+            debugPrint(
+              'Class ID: ${candidate.classId}, '
+              'confidence: ${candidate.confidence.toStringAsFixed(4)}',
+            );
+          }
+
+          if (candidates.isEmpty) {
+            debugPrint('No candidates reached the confidence threshold');
+          }
+        } finally {
+          // Giải phóng mọi tensor đầu ra sau khi đọc xong
+          for (final tesor in outputs.values) {
+            await tesor.dispose();
+          }
+        }
+      } finally {
+        // Giải phóng tài nguyên tensor sau khi kiểm tra
+        await inputTensor.dispose();
+      }
+    } catch (error, stackTrace) {
+      debugPrint('Cannot load wildlife model: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    } finally {
+      await session?.close();
+    }
+  }
 
   void _selectTab(int index) {
     if (_tab != index) setState(() => _tab = index);

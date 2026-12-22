@@ -1,0 +1,42 @@
+{
+  "modelVersion": "V3",
+  "modelFile": "wildlife_v3.onnx",
+  "artifactSha256": "f9f84a24d48bbbd21b8dd0b236100d72737c6b59840ac6edcab9f24efdb2cc1f",
+  "task": "detect",
+  "classCount": 15,
+  "precision": "FP32",
+  "ultralyticsVersion": "8.4.246",
+  "onnxVersion": "1.23.2",
+  "onnxRuntimeVersion": "1.32.0",
+  "opsets": [
+    {
+      "domain": "",
+      "version": 17
+    }
+  ],
+  "inputs": [
+    {
+      "name": "images",
+      "shape": [
+        1,
+        3,
+        640,
+        640
+      ],
+      "type": "tensor(float)"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output0",
+      "shape": [
+        1,
+        19,
+        8400
+      ],
+      "type": "tensor(float)"
+    }
+  ],
+  "nmsInModel": false,
+  "applicationConfidenceThreshold": 0.7
+}
