@@ -1,5 +1,5 @@
-class DetectionCandidate {
-  const DetectionCandidate({
+class Candidate {
+  const Candidate({
     required this.classId,
     required this.confidence,
     required this.centerX,
@@ -15,4 +15,11 @@ class DetectionCandidate {
   final double centerY;
   final double width;
   final double height;
+
+  double get left => centerX - width / 2;
+  double get top => centerY - height / 2;
+  double get right => centerX + width / 2;
+  double get bottom => centerY + height / 2;
+
+  double get area => width * height;
 }

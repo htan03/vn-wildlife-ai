@@ -18,12 +18,12 @@ class OutputDecoder {
     return value;
   }
 
-  List<DetectionCandidate> decode(List<dynamic> output) {
+  List<Candidate> decode(List<dynamic> output) {
     final expectedLenght = (4 + classCount) * candidateCount;
     if (output.length != expectedLenght) {
       throw const FormatException('Độ dài output không đạt mong đợi');
     }
-    final candidates = <DetectionCandidate>[];
+    final candidates = <Candidate>[];
 
     for (var boxIndex = 0; boxIndex < candidateCount; boxIndex++) {
       var bestClassId = 0;
@@ -53,7 +53,7 @@ class OutputDecoder {
         continue;
       }
       candidates.add(
-        DetectionCandidate(
+        Candidate(
           classId: bestClassId,
           confidence: bestConfidence,
           centerX: centerX,

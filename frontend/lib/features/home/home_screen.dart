@@ -2,6 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'dart:convert';
+
 import '../../app/theme/app_theme.dart';
 import '../auth/auth_provider.dart';
 import '../profile/widgets/profile_avatar.dart';
@@ -17,6 +19,11 @@ import 'package:flutter_onnxruntime/flutter_onnxruntime.dart';
 import '../recognition/wildlife_model_loader.dart';
 import '../recognition/wildlife_image_preprocessor.dart';
 import '../recognition/wildlife_output_decoder.dart';
+import '../recognition/detection_nms.dart';
+
+import '../recognition/detection_candidate.dart';
+import '../recognition/prepared_image.dart';
+import '../recognition/recognition_result_screen.dart';
 
 const _forest = AppColors.forest;
 const _surface = AppColors.surface;
@@ -143,82 +150,140 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _openCamera() async {
-    final loader = ModelLoader();
-    OrtSession? session;
-    try {
-      session = await loader.load();
-      const samplePath =
-          'assets/samples/Buom_Khe_720450598_jpg.rf.8d7787aaad8c6409f470ee89e174d056.jpg';
-      // Đọc một file tĩnh đã khai báo trong pubspec.yaml (rootBundle.load)
-      final asset = await rootBundle.load(samplePath);
-      // Lấy đúng vùng dữ liệu của file dưới dạng Uint8List.
-      final imageBytes = asset.buffer.asUint8List(
-        asset.offsetInBytes, // vị trí
-        asset.lengthInBytes, // độ dài
+  final loader = ModelLoader();
+  OrtSession? session;
+
+  // Giữ kết quả để mở màn hình sau khi giải phóng tài nguyên mô hình.
+  PreparedImage? previewImage;
+  var previewDetections = <Candidate>[];
+  var previewLabels = <String>[];
+
+  try {
+    //Đọc ảnh bướm từ assets
+    const samplePath =
+        'assets/samples/Buom_Khe_720450598_jpg.rf.8d7787aaad8c6409f470ee89e174d056.jpg';
+
+    final asset = await rootBundle.load(samplePath);
+
+    final imageBytes = asset.buffer.asUint8List(
+      asset.offsetInBytes,
+      asset.lengthInBytes,
+    );
+
+    // Tiền xử lý: nhận dữ liệu tensor, ảnh hiển thị và thông tin letterbox
+    final preprocessor = ImagePreprocessor();
+    final prepared = preprocessor.prepare(imageBytes);
+    final inputData = prepared.inputData;
+
+    final info = prepared.letterbox;
+
+    debugPrint(
+      'Original image: ${info.originalWidth} x ${info.originalHeight}',
+    );
+    debugPrint(
+      'Resized image: ${info.resizedWidth} x ${info.resizedHeight}',
+    );
+    debugPrint(
+      'Padding: left=${info.padLeft}, top=${info.padTop}',
+    );
+    debugPrint('Input elements: ${inputData.length}');
+
+    // Đọc nhãn theo đúng thứ tự class ID của mô hình.
+    final labelsText = await rootBundle.loadString(
+      'assets/models/labels.json',
+    );
+
+    final labels = List<String>.from(
+      jsonDecode(labelsText) as List,
+    );
+
+    if (labels.length != OutputDecoder.classCount) {
+      throw const FormatException(
+        'Số lượng nhãn không khớp với mô hình',
       );
-      // Giải mã, letterbox, sắp xếp CHW và chuẩn hóa màu
-      final preprocessor = ImagePreprocessor();
-      final inputData = preprocessor.prepare(imageBytes);
+    }
 
-      debugPrint('Image bytes: ${imageBytes.length}');
-      debugPrint('Input elements: ${inputData.length}');
-      debugPrint('First values: ${inputData.take(6).toList()}');
+    // Nạp mô hình và tạo tensor đầu vào.
+    session = await loader.load();
 
-      // Bọc mảng Float32List thành đối tượng Tensor (OrtValue)
-      final inputTensor = await OrtValue.fromList(inputData, [1, 3, 640, 640]);
+    final inputTensor = await OrtValue.fromList(
+      inputData,
+      [1, 3, 640, 640],
+    );
+
+    try {
+      final outputs = await session.run({'images': inputTensor});
 
       try {
-        debugPrint('Tensor type: ${inputTensor.dataType}');
-        debugPrint('Tensor shape: ${inputTensor.shape}');
+        final output = outputs['output0'];
 
-        final outputs = await session.run({'images': inputTensor});
-
-        try {
-          debugPrint('Output names: ${outputs.keys.toList()}');
-          // lấy tensor đầu ra
-          final output = outputs['output0'];
-          if (output == null) throw StateError('Kết quả không được trả về');
-          debugPrint('Output type: ${output.dataType}');
-          debugPrint('Output shape: ${output.shape}');
-
-          // Đọc dữ liệu đầu ra thành mảng 1 chiều
-          final rawOutput = await output.asFlattenedList();
-          debugPrint('Output elements: ${rawOutput.length}');
-          debugPrint('First output values: ${rawOutput.take(6).toList()}');
-
-          // debug:
-          final decoder = OutputDecoder();
-          final candidates = decoder.decode(rawOutput);
-
-          debugPrint('Candidates before NMS: ${candidates.length}');
-
-          for (final candidate in candidates.take(10)) {
-            debugPrint(
-              'Class ID: ${candidate.classId}, '
-              'confidence: ${candidate.confidence.toStringAsFixed(4)}',
-            );
-          }
-
-          if (candidates.isEmpty) {
-            debugPrint('No candidates reached the confidence threshold');
-          }
-        } finally {
-          // Giải phóng mọi tensor đầu ra sau khi đọc xong
-          for (final tesor in outputs.values) {
-            await tesor.dispose();
-          }
+        if (output == null) {
+          throw StateError('Mô hình không trả về output0');
         }
+
+        debugPrint('Output shape: ${output.shape}');
+
+        final rawOutput = await output.asFlattenedList();
+
+        // Giải mã và loại khung trùng theo lớp.
+        final candidates = OutputDecoder().decode(rawOutput);
+        final detections = DetectionNms().apply(candidates);
+
+        debugPrint('Candidates before NMS: ${candidates.length}');
+        debugPrint('Detections after NMS: ${detections.length}');
+
+        for (final detection in detections.take(10)) {
+          debugPrint(
+            'Class ID: ${detection.classId}, '
+            'confidence: ${detection.confidence.toStringAsFixed(4)}, '
+            'box: ['
+            '${detection.left.toStringAsFixed(1)}, '
+            '${detection.top.toStringAsFixed(1)}, '
+            '${detection.right.toStringAsFixed(1)}, '
+            '${detection.bottom.toStringAsFixed(1)}'
+            ']',
+          );
+        }
+
+        // Lưu dữ liệu Dart để màn hình kết quả sử dụng.
+        previewImage = prepared;
+        previewDetections = List<Candidate>.unmodifiable(detections);
+        previewLabels = List<String>.unmodifiable(labels);
       } finally {
-        // Giải phóng tài nguyên tensor sau khi kiểm tra
-        await inputTensor.dispose();
+        // Giải phóng mọi tensor đầu ra, kể cả khi giải mã gặp lỗi.
+        for (final tensor in outputs.values) {
+          await tensor.dispose();
+        }
       }
-    } catch (error, stackTrace) {
-      debugPrint('Cannot load wildlife model: $error');
-      debugPrintStack(stackTrace: stackTrace);
     } finally {
-      await session?.close();
+      // Tensor đầu vào được giải phóng sau các tensor đầu ra.
+      await inputTensor.dispose();
     }
+  } catch (error, stackTrace) {
+    debugPrint('Cannot recognize wildlife: $error');
+    debugPrintStack(stackTrace: stackTrace);
+    return;
+  } finally {
+    await session?.close();
   }
+
+  //Chỉ điều hướng sau khi tensor và session đã được giải phóng.
+  final image = previewImage;
+
+  if (!mounted || image == null) {
+    return;
+  }
+
+  await Navigator.of(context).push<void>(
+    MaterialPageRoute(
+      builder: (_) => RecognitionResultScreen(
+        image: image,
+        detections: previewDetections,
+        labels: previewLabels,
+      ),
+    ),
+  );
+}
 
   void _selectTab(int index) {
     if (_tab != index) setState(() => _tab = index);
