@@ -47,6 +47,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import org.vnwildlife.backend.diary.repository.DiaryEntryRepository;
 
 // Toàn bộ repository và transaction chạy thật trên H2 riêng, không dùng database/ảnh của người dùng.
 @SpringBootTest(properties = {
@@ -70,6 +71,7 @@ class SubmissionManagementTests {
     @Autowired SubmissionService service;
     @Autowired JwtTokenService tokens;
     @Autowired NotificationRepository notifications;
+    @Autowired DiaryEntryRepository diaryEntries;
     @MockitoSpyBean SubmissionLocationRepository locations;
     @MockitoSpyBean SubmissionImageStorage images;
     private final JsonMapper json = JsonMapper.builder().build();
@@ -84,7 +86,7 @@ class SubmissionManagementTests {
             assertTrue(connection.getMetaData().getURL().startsWith("jdbc:h2:mem:submission_tests"));
         }
         // Thông báo tham chiếu tới đóng góp và người dùng nên phải xóa trước.
-        notifications.deleteAll(); locations.deleteAll(); submissions.deleteAll(); users.deleteAll(); species.deleteAll();
+        diaryEntries.deleteAll(); notifications.deleteAll(); locations.deleteAll(); submissions.deleteAll(); users.deleteAll(); species.deleteAll();
         try (var files = Files.list(imageDirectory)) { for (Path path : files.toList()) Files.delete(path); }
         owner = account("owner@example.test", UserRole.USER);
         other = account("other@example.test", UserRole.USER);

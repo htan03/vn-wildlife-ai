@@ -108,4 +108,13 @@ CREATE TABLE IF NOT EXISTS public.notifications (
     );
 CREATE INDEX IF NOT EXISTS idx_notifications_user_time ON public.notifications(user_id, created_at DESC, id DESC);
 
+-- Nhật ký sinh thái (REQ-21). Bản có thêm bước bù dữ liệu cũ ở 006_diary_entries.sql.
+CREATE TABLE IF NOT EXISTS public.diary_entries (
+                                                    id            UUID PRIMARY KEY,
+                                                    user_id       UUID NOT NULL REFERENCES public.users(id),
+    submission_id UUID NOT NULL REFERENCES public.submissions(id),
+    created_at    TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                                CONSTRAINT uk_diary_entries_submission UNIQUE (submission_id)
+    );
+CREATE INDEX IF NOT EXISTS idx_diary_entries_user ON public.diary_entries(user_id);
 COMMIT;

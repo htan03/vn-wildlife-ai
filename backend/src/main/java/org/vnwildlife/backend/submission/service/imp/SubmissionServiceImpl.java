@@ -28,6 +28,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
+import org.vnwildlife.backend.diary.service.DiaryService;
 
 @Service
 public class SubmissionServiceImpl implements SubmissionService {
@@ -41,10 +42,12 @@ public class SubmissionServiceImpl implements SubmissionService {
     private final TransactionTemplate writes;
     private final TransactionTemplate reads;
     private final NotificationService notificationService;
+    private final DiaryService diaryService;
 
     public SubmissionServiceImpl(SubmissionRepository submissions, SubmissionLocationRepository locations,
                                  UserRepository users, SpeciesRepository species, SubmissionImageStorage images,
                                  NotificationService notificationService,
+                                 DiaryService diaryService,
                                  Validator validator, PlatformTransactionManager transactionManager,
                                  @Value("${app.submissions.minimum-confidence:0.70}") BigDecimal minimumConfidence) {
         this.submissions = submissions;
@@ -53,6 +56,7 @@ public class SubmissionServiceImpl implements SubmissionService {
         this.species = species;
         this.images = images;
         this.notificationService = notificationService;
+        this.diaryService = diaryService;
         this.validator = validator;
         if (minimumConfidence.compareTo(BigDecimal.ZERO) < 0 || minimumConfidence.compareTo(BigDecimal.ONE) > 0) {
             throw new IllegalArgumentException("app.submissions.minimum-confidence phải lớn hơn 0 và nhỏ hơn 1");
@@ -318,9 +322,10 @@ public class SubmissionServiceImpl implements SubmissionService {
             Species confirmed = species.findByIdAndActiveTrue(confirmedSpeciesId)
                     .orElseThrow(this::invalidSpecies);
 
-            // 6. Ghi quyết định (dirty checking) + tạo thông báo trong cùng transaction (NFR-05)
+            // 6. Ghi quyết định + tạo thông báo + tạo mục nhật ký trong cùng transaction
             submission.approve(confirmed, admin);
             notificationService.createForDecision(submission);
+            diaryService.createForApproval(submission);
             return adminResponse(submission);
         });
     }

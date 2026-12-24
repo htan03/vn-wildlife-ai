@@ -58,6 +58,9 @@ class BackendApplicationTests {
     // Tương tự cho thông báo: thay cả service để không cần NotificationRepository (không có database).
     @MockitoBean
     private org.vnwildlife.backend.notification.service.NotificationService notificationService;
+    // Cho nhật ký.
+    @MockitoBean
+    private org.vnwildlife.backend.diary.service.DiaryService diaryService;
 
     private MockMvc mvc;
     private User currentUser;
