@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'dart:convert';
+import 'dart:typed_data';
 
 import '../../app/theme/app_theme.dart';
 import '../auth/auth_provider.dart';
@@ -25,6 +26,9 @@ import '../recognition/detection_candidate.dart';
 import '../recognition/prepared_image.dart';
 import '../recognition/recognition_result_screen.dart';
 
+import 'package:permission_handler/permission_handler.dart';
+import 'package:image_picker/image_picker.dart';
+
 const _forest = AppColors.forest;
 const _surface = AppColors.surface;
 
@@ -46,6 +50,9 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _tab = 0;
+  bool _isOpeningCamera = false;
+  final ImagePicker _imagePicker = ImagePicker();
+  bool _isRecognizing = false;
 
   // Hai kết quả mẫu để thử luồng kiểm duyệt trước khi kết nối API.
   final _results = const [
@@ -149,141 +156,225 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _openCamera() async {
-  final loader = ModelLoader();
-  OrtSession? session;
-
-  // Giữ kết quả để mở màn hình sau khi giải phóng tài nguyên mô hình.
-  PreparedImage? previewImage;
-  var previewDetections = <Candidate>[];
-  var previewLabels = <String>[];
-
-  try {
-    //Đọc ảnh bướm từ assets
-    const samplePath =
-        'assets/samples/Buom_Khe_720450598_jpg.rf.8d7787aaad8c6409f470ee89e174d056.jpg';
-
-    final asset = await rootBundle.load(samplePath);
-
-    final imageBytes = asset.buffer.asUint8List(
-      asset.offsetInBytes,
-      asset.lengthInBytes,
+  void _showPermissionMessage(String message, {bool canOpenSettings = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        action: canOpenSettings
+            ? SnackBarAction(
+                label: 'Cài đặt',
+                onPressed: () async {
+                  await openAppSettings();
+                },
+              )
+            : null,
+      ),
     );
+  }
 
-    // Tiền xử lý: nhận dữ liệu tensor, ảnh hiển thị và thông tin letterbox
-    final preprocessor = ImagePreprocessor();
-    final prepared = preprocessor.prepare(imageBytes);
-    final inputData = prepared.inputData;
+  Future<void> _openCamera() async {
+    // Chặn nhiều lần nhấn
+    if (_isOpeningCamera) return;
+    _isOpeningCamera = true;
+    try {
+      final cameraStatus = await Permission.camera.request();
 
-    final info = prepared.letterbox;
+      if (!mounted) return;
+      // Kiểm tra quyền camera
+      if (!cameraStatus.isGranted) {
+        _showPermissionMessage(
+          cameraStatus.isPermanentlyDenied
+              ? 'Hãy mở cài đặt để cấp quyền camera.'
+              : 'Ứng dụng cần quyền camera để chụp ảnh.',
+          canOpenSettings: cameraStatus.isPermanentlyDenied,
+        );
+        return;
+      }
+      // Kiểm tra quyền vị trí (tùy chọn)
+      final locationStatus = await Permission.locationWhenInUse.request();
 
-    debugPrint(
-      'Original image: ${info.originalWidth} x ${info.originalHeight}',
-    );
-    debugPrint(
-      'Resized image: ${info.resizedWidth} x ${info.resizedHeight}',
-    );
-    debugPrint(
-      'Padding: left=${info.padLeft}, top=${info.padTop}',
-    );
-    debugPrint('Input elements: ${inputData.length}');
+      if (!mounted) return;
 
-    // Đọc nhãn theo đúng thứ tự class ID của mô hình.
-    final labelsText = await rootBundle.loadString(
-      'assets/models/labels.json',
-    );
+      if (!locationStatus.isGranted) {
+        _showPermissionMessage(
+          'Chưa có quyền vị trí. Bạn vẫn có thể chụp và gửi ảnh '
+          'không kèm vị trí.',
+          canOpenSettings: locationStatus.isPermanentlyDenied,
+        );
+      }
 
-    final labels = List<String>.from(
-      jsonDecode(labelsText) as List,
-    );
-
-    if (labels.length != OutputDecoder.classCount) {
-      throw const FormatException(
-        'Số lượng nhãn không khớp với mô hình',
+      debugPrint('Quyền truy cập camera: $cameraStatus');
+      debugPrint('Quyền truy cập vị trí: $locationStatus');
+      // await _recognizeSample();
+      final XFile? photo = await _imagePicker.pickImage(
+        source: ImageSource.camera,
+        preferredCameraDevice: CameraDevice.rear,
+        maxWidth: 2048,
+        maxHeight: 2048,
+        // mức nén
+        imageQuality: 90,
       );
+
+      if (!mounted) return;
+
+      // Người dùng quay lại mà không xác nhận ảnh.
+
+      if (photo == null) {
+        debugPrint('Người dùng đã hủy chụp ảnh.');
+        return;
+      }
+
+      // Hiện trạng thái xử lý sau khi người dùng xác nhận ảnh
+      setState(() {
+        _isRecognizing = true;
+      });
+
+      // Cho Flutter vẽ trạng thái chờ trước khi xử lý ảnh
+      await WidgetsBinding.instance.endOfFrame;
+
+      if (!mounted) return;
+      final Uint8List imageBytes = await photo.readAsBytes();
+
+      if (!mounted) return;
+      await _recognizeImage(imageBytes);
+    } catch (error, stackTrace) {
+      debugPrint('Không thể mở camera hoặc đọc ảnh chụp: $error');
+      debugPrintStack(stackTrace: stackTrace);
+
+      if (!mounted) return;
+
+      _showPermissionMessage(
+        'Không thể mở camera hoặc đọc ảnh chụp. Vui lòng thử lại.',
+      );
+    } finally {
+      _isOpeningCamera = false;
+      if (mounted && _isRecognizing) {
+        setState(() {
+          _isRecognizing = false;
+        });
+      }
     }
+  }
 
-    // Nạp mô hình và tạo tensor đầu vào.
-    session = await loader.load();
+  Future<void> _recognizeImage(Uint8List imageBytes) async {
+    final loader = ModelLoader();
+    OrtSession? session;
 
-    final inputTensor = await OrtValue.fromList(
-      inputData,
-      [1, 3, 640, 640],
-    );
+    // Giữ kết quả để mở màn hình sau khi giải phóng tài nguyên mô hình.
+    PreparedImage? previewImage;
+    var previewDetections = <Candidate>[];
+    var previewLabels = <String>[];
 
     try {
-      final outputs = await session.run({'images': inputTensor});
+      // Tiền xử lý: nhận dữ liệu tensor, ảnh hiển thị và thông tin letterbox
+      final preprocessor = ImagePreprocessor();
+      final prepared = preprocessor.prepare(imageBytes);
+      final inputData = prepared.inputData;
+
+      final info = prepared.letterbox;
+
+      debugPrint(
+        'Kích thước ảnh gốc: ${info.originalWidth} x ${info.originalHeight}',
+      );
+      debugPrint(
+        'Kích thước ảnh sau khi đổi kích thước: ${info.resizedWidth} x ${info.resizedHeight}',
+      );
+      debugPrint('Phần đệm: trái=${info.padLeft}, trên=${info.padTop}');
+      debugPrint('Số phần tử tensor đầu vào: ${inputData.length}');
+
+      // Đọc nhãn theo đúng thứ tự class ID của mô hình.
+      final labelsText = await rootBundle.loadString(
+        'assets/models/labels.json',
+      );
+
+      final labels = List<String>.from(jsonDecode(labelsText) as List);
+
+      if (labels.length != OutputDecoder.classCount) {
+        throw const FormatException('Số lượng nhãn không khớp với mô hình');
+      }
+
+      // Nạp mô hình và tạo tensor đầu vào.
+      session = await loader.load();
+
+      final inputTensor = await OrtValue.fromList(inputData, [1, 3, 640, 640]);
 
       try {
-        final output = outputs['output0'];
+        final outputs = await session.run({'images': inputTensor});
 
-        if (output == null) {
-          throw StateError('Mô hình không trả về output0');
+        try {
+          final output = outputs['output0'];
+
+          if (output == null) {
+            throw StateError('Mô hình không trả về đầu ra output0');
+          }
+
+          debugPrint('Kích thước tensor đầu ra: ${output.shape}');
+
+          final rawOutput = await output.asFlattenedList();
+
+          // Giải mã và loại khung trùng theo lớp.
+          final candidates = OutputDecoder().decode(rawOutput);
+          final detections = DetectionNms().apply(candidates);
+
+          debugPrint('Số khung ứng viên trước NMS: ${candidates.length}');
+          debugPrint('Số khung phát hiện sau NMS: ${detections.length}');
+
+          for (final detection in detections.take(10)) {
+            debugPrint(
+              'Mã lớp: ${detection.classId}, '
+              'độ tin cậy: ${detection.confidence.toStringAsFixed(4)}, '
+              'tọa độ khung: ['
+              '${detection.left.toStringAsFixed(1)}, '
+              '${detection.top.toStringAsFixed(1)}, '
+              '${detection.right.toStringAsFixed(1)}, '
+              '${detection.bottom.toStringAsFixed(1)}'
+              ']',
+            );
+          }
+
+          // Lưu dữ liệu Dart để màn hình kết quả sử dụng.
+          previewImage = prepared;
+          previewDetections = List<Candidate>.unmodifiable(detections);
+          previewLabels = List<String>.unmodifiable(labels);
+        } finally {
+          // Giải phóng mọi tensor đầu ra, kể cả khi giải mã gặp lỗi.
+          for (final tensor in outputs.values) {
+            await tensor.dispose();
+          }
         }
-
-        debugPrint('Output shape: ${output.shape}');
-
-        final rawOutput = await output.asFlattenedList();
-
-        // Giải mã và loại khung trùng theo lớp.
-        final candidates = OutputDecoder().decode(rawOutput);
-        final detections = DetectionNms().apply(candidates);
-
-        debugPrint('Candidates before NMS: ${candidates.length}');
-        debugPrint('Detections after NMS: ${detections.length}');
-
-        for (final detection in detections.take(10)) {
-          debugPrint(
-            'Class ID: ${detection.classId}, '
-            'confidence: ${detection.confidence.toStringAsFixed(4)}, '
-            'box: ['
-            '${detection.left.toStringAsFixed(1)}, '
-            '${detection.top.toStringAsFixed(1)}, '
-            '${detection.right.toStringAsFixed(1)}, '
-            '${detection.bottom.toStringAsFixed(1)}'
-            ']',
-          );
-        }
-
-        // Lưu dữ liệu Dart để màn hình kết quả sử dụng.
-        previewImage = prepared;
-        previewDetections = List<Candidate>.unmodifiable(detections);
-        previewLabels = List<String>.unmodifiable(labels);
       } finally {
-        // Giải phóng mọi tensor đầu ra, kể cả khi giải mã gặp lỗi.
-        for (final tensor in outputs.values) {
-          await tensor.dispose();
-        }
+        // Tensor đầu vào được giải phóng sau các tensor đầu ra.
+        await inputTensor.dispose();
       }
+    } catch (error, stackTrace) {
+      debugPrint('Không thể nhận diện động vật: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      return;
     } finally {
-      // Tensor đầu vào được giải phóng sau các tensor đầu ra.
-      await inputTensor.dispose();
+      await session?.close();
     }
-  } catch (error, stackTrace) {
-    debugPrint('Cannot recognize wildlife: $error');
-    debugPrintStack(stackTrace: stackTrace);
-    return;
-  } finally {
-    await session?.close();
-  }
 
-  //Chỉ điều hướng sau khi tensor và session đã được giải phóng.
-  final image = previewImage;
+    //Chỉ điều hướng sau khi tensor và session đã được giải phóng.
+    final image = previewImage;
 
-  if (!mounted || image == null) {
-    return;
-  }
+    if (!mounted) {
+      return;
+    }
 
-  await Navigator.of(context).push<void>(
-    MaterialPageRoute(
-      builder: (_) => RecognitionResultScreen(
-        image: image,
-        detections: previewDetections,
-        labels: previewLabels,
+    setState(() {
+      _isRecognizing = false;
+    });
+
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => RecognitionResultScreen(
+          image: image,
+          detections: previewDetections,
+          labels: previewLabels,
+        ),
       ),
-    ),
-  );
-}
+    );
+  }
 
   void _selectTab(int index) {
     if (_tab != index) setState(() => _tab = index);
@@ -291,7 +382,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    final page = Scaffold(
       backgroundColor: AppColors.paper,
       body: SafeArea(
         bottom: false,
@@ -350,6 +441,43 @@ class _HomeScreenState extends State<HomeScreen> {
         selectedIndex: _tab,
         onTabSelected: _selectTab,
         onCamera: _openCamera,
+      ),
+    );
+    return PopScope(
+      canPop: !_isRecognizing,
+      // phủ toàn bộ màn hình, bao gồm navigation
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          page,
+
+          if (_isRecognizing) ...[
+            const ModalBarrier(dismissible: false, color: Color(0x66000000)), // làm tối nền
+            Center(
+              child: Material(
+                color: AppColors.paper,
+                borderRadius: BorderRadius.circular(16),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CircularProgressIndicator(
+                        color: AppColors.forest,
+                        semanticsLabel: 'Đang nhận diện ảnh',
+                      ),
+                      SizedBox(height: 16),
+                      Text(
+                        'Đang nhận diện ảnh…',
+                        style: TextStyle(color: AppColors.forest, fontSize: 16),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
