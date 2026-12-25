@@ -1,6 +1,7 @@
 package org.vnwildlife.backend.auth.service.imp;
 
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.LockedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,9 +38,14 @@ public class AuthServiceImpl implements AuthService {
         var user = users.findByEmailIgnoreCase(request.email()).orElse(null);
         boolean passwordMatches = passwordEncoder.matches(request.password(),
                 user == null ? dummyPasswordHash : user.getPasswordHash());
-        //[Bảo mật] Dùng cùng thông báo cho email sai, mật khẩu sai và tài khoản bị khóa.
-        if (user == null || !passwordMatches || user.getStatus() != UserStatus.ACTIVE) {
-            throw new BadCredentialsException("Email hoặc mật khẩu không hợp lệ, hoặc tài khoản không còn hoạt động");
+        //[Bảo mật] Email sai và mật khẩu sai dùng chung một thông báo (E103), để không lộ email nào đã đăng ký.
+        if (user == null || !passwordMatches) {
+            throw new BadCredentialsException("Email hoặc mật khẩu không hợp lệ");
+        }
+        // Đúng email và mật khẩu nhưng bị khóa -> báo rõ (E117), không cấp token.
+        // Phải đứng SAU bước trên: người không biết mật khẩu không được biết tài khoản đang bị khóa.
+        if (user.getStatus() != UserStatus.ACTIVE) {
+            throw new LockedException("Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.");
         }
         var token = tokens.issue(user.getId());
         return new LoginResponse(token.value(), "Bearer", token.expiresIn(), token.expiresAt(), UserResponse.from(user));

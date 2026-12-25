@@ -6,6 +6,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.LockedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.vnwildlife.backend.auth.dto.LoginRequest;
 import org.vnwildlife.backend.auth.dto.LoginResponse;
@@ -81,11 +82,12 @@ class AuthLoginWhiteBoxTests {
     @Test
     void path4_blockedAccount() {
         // WB-B-04: lật nút 8, đường 1-2F-4-5-6F-7F-8T-9-11, đúng mật khẩu nhưng BLOCKED.
+        // SRS v1.3 (E117): báo riêng là bị khóa, không dùng chung lỗi sai mật khẩu như trước.
         user01.changeStatus(UserStatus.BLOCKED);
         when(users.findByEmailIgnoreCase("user01@vnwildlife.test")).thenReturn(Optional.of(user01));
         when(encoder.matches("Test@1234", "$hash")).thenReturn(true);
 
-        assertThrows(BadCredentialsException.class,
+        assertThrows(LockedException.class,
                 () -> service.login(new LoginRequest("user01@vnwildlife.test", "Test@1234")));
         verify(tokens, never()).issue(any());
     }

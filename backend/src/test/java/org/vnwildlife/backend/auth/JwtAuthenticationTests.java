@@ -123,11 +123,19 @@ class JwtAuthenticationTests {
     }
 
     @Test
-    void returnsSameErrorForUnknownEmailWrongPasswordAndBlockedAccount() throws Exception {
+    void reportsBlockedAccountOnlyAfterCorrectCredentials() throws Exception {
         String wrongEmail = failedLogin("missing@example.test", "ValidPass123!");
+        assertTrue(wrongEmail.contains("Email hoặc mật khẩu không hợp lệ"));
         assertEquals(wrongEmail, failedLogin(user.getEmail(), "WrongPass123!"));
         user.changeStatus(UserStatus.BLOCKED);
-        assertEquals(wrongEmail, failedLogin(user.getEmail(), "ValidPass123!"));
+        // Bị khóa mà sai mật khẩu: vẫn là lỗi chung E103, không lộ tài khoản đang bị khóa.
+        assertEquals(wrongEmail, failedLogin(user.getEmail(), "WrongPass123!"));
+        // Bị khóa và đúng mật khẩu: E117, không có token.
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("email", user.getEmail(), "password", "ValidPass123!"))))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.detail").value("Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên."))
+                .andExpect(jsonPath("$.accessToken").doesNotExist());
     }
 
     @ParameterizedTest
