@@ -122,7 +122,7 @@
                   </tr>
                 </thead>
                 <tbody data-pending-body>
-                  <tr th:each="submission : ${pendingSubmissions}" th:attr="data-attention=${submission.attention}" data-submission-row>
+                  <tr th:each="submission : ${pendingSubmissions}" th:attr="data-attention=${submission.attention},data-search=${submission.predictedName + ' ' + submission.id}" data-submission-row>
                     <td>
                       <div class="observation-cell">
                         <span class="observation-thumb">
@@ -133,7 +133,7 @@
                           </svg>
                         </span>
                         <div>
-                          <strong th:text="${submission.predictedName != null ? submission.predictedName : 'Chưa xác định'}">Chưa xác định</strong>
+                          <a th:href="@{/admin/submissions/{id}(id=${submission.id})}"><strong th:text="${submission.predictedName}">Tên loài</strong></a>
                           <small th:text="${submission.referenceCode}">—</small>
                         </div>
                       </div>

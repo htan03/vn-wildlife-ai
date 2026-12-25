@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.vnwildlife.backend.submission.SubmissionStatus;
 import org.vnwildlife.backend.submission.entity.Submission;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import jakarta.persistence.LockModeType;
@@ -36,6 +37,13 @@ public interface SubmissionRepository extends JpaRepository<Submission, UUID> {
             SubmissionStatus status,
             Pageable pageable
     );
+
+    // Trang Tổng quan: đếm số đóng góp theo trạng thái (REQ-29).
+    long countByStatus(SubmissionStatus status);
+
+    // Trang Tổng quan: 10 đóng góp mới gửi nhất của một trạng thái, tải sẵn người gửi + loài dự đoán (tránh N+1).
+    @EntityGraph(attributePaths = {"user", "predictedSpecies"})
+    List<Submission> findTop10ByStatusOrderBySubmittedAtDescIdDesc(SubmissionStatus status);
 
     //  Đọc kèm khóa (SELECT ... FOR UPDATE) trong transaction:  hai admin quyết định cùng 1 đóng góp phải lần lượt (REQ-19).
     @Lock(LockModeType.PESSIMISTIC_WRITE) // khóa bi quan để ghi

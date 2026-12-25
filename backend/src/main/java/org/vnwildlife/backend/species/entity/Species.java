@@ -243,6 +243,12 @@ public class Species {
         return coverImageKey;
     }
 
+    // Loài nhạy cảm (SRS v1.3, mục 1.3): mức bảo tồn cần bảo vệ HOẶC vị trí chỉ quản trị viên được xem
+    public boolean isSensitive() {
+        return conservationStatus.isThreatened()
+                || locationVisibility == LocationVisibility.ADMIN_ONLY;
+    }
+
     public LocationVisibility getLocationVisibility() {
         return locationVisibility;
     }

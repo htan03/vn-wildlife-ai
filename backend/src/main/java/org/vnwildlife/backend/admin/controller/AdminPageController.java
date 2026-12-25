@@ -8,10 +8,17 @@ import org.springframework.web.bind.annotation.RequestMapping;
 
 import java.security.Principal;
 import org.vnwildlife.backend.auth.UserPrincipal;
+import org.vnwildlife.backend.dashboard.dto.DashboardResponse;
+import org.vnwildlife.backend.dashboard.service.DashboardService;
 
 @Controller
 @RequestMapping("/admin")
 public class AdminPageController {
+    private final DashboardService dashboardService;
+
+    public AdminPageController(DashboardService dashboardService) {
+        this.dashboardService = dashboardService;
+    }
 
     @GetMapping("/login")
     public String loginPage() {
@@ -21,6 +28,14 @@ public class AdminPageController {
     @GetMapping({"", "/", "/dashboard"})
     public String dashboard(Model model, Principal principal) {
         model.addAttribute("email", principal.getName());
+
+        // Tên trong dấu "" phải khớp với tên dùng trong dashboard.html
+        DashboardResponse overview = dashboardService.getOverview();
+        model.addAttribute("pendingCount", overview.pendingCount());
+        model.addAttribute("approvedCount", overview.approvedCount());
+        model.addAttribute("taxonCount", overview.taxonCount());
+        model.addAttribute("userCount", overview.userCount());
+        model.addAttribute("pendingSubmissions", overview.pendingSubmissions());
 
         return "admin/dashboard";
     }

@@ -61,6 +61,9 @@ class BackendApplicationTests {
     // Cho nhật ký.
     @MockitoBean
     private org.vnwildlife.backend.diary.service.DiaryService diaryService;
+    // Cho trang Tổng quan.
+    @MockitoBean
+    private org.vnwildlife.backend.dashboard.service.DashboardService dashboardService;
 
     private MockMvc mvc;
     private User currentUser;
@@ -74,6 +77,8 @@ class BackendApplicationTests {
         ReflectionTestUtils.setField(currentUser, "id", UUID.randomUUID());
         ReflectionTestUtils.setField(currentUser, "role", UserRole.ADMIN);
         when(userRepository.findById(currentUser.getId())).thenReturn(Optional.of(currentUser));
+        when(dashboardService.getOverview()).thenReturn(
+                new org.vnwildlife.backend.dashboard.dto.DashboardResponse(0, 0, 0, 0, java.util.List.of()));
     }
 
     @Test
