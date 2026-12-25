@@ -38,6 +38,10 @@ public class User {
     @Column(nullable = false, length = 20)
     private UserStatus status = UserStatus.ACTIVE;
 
+    // Phiên bản token (REQ-25): token và phiên quản trị chỉ hợp lệ khi mang đúng số này.
+    @Column(name = "token_version", nullable = false)
+    private int tokenVersion;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -91,6 +95,11 @@ public class User {
     }
 
     public void changeStatus(UserStatus status) {
+        // Chuyển sang BLOCKED: tăng phiên bản để mọi token/phiên đã cấp trước đó hỏng vĩnh viễn.
+        // Mở khóa KHÔNG giảm lại, nên phiên cũ không sống lại. Khóa tài khoản đang khóa thì không đổi gì.
+        if (status == UserStatus.BLOCKED && this.status != UserStatus.BLOCKED) {
+            tokenVersion++;
+        }
         this.status = status;
     }
 
@@ -100,6 +109,10 @@ public class User {
 
     public UserStatus getStatus() {
         return status;
+    }
+
+    public int getTokenVersion() {
+        return tokenVersion;
     }
 
     public Instant getCreatedAt() {

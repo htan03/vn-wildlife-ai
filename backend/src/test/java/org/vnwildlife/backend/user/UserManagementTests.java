@@ -325,6 +325,21 @@ class UserManagementTests {
         mvc.perform(get("/api/admin/users")).andExpect(status().isUnauthorized());
     }
 
+    // Khóa rồi mở khóa ngay, trước khi phiên kia gửi request nào: phiên cũ vẫn phải kết thúc.
+    @Test
+    void endsOldAdminSessionEvenWhenUnblockedBeforeItsNextRequest() throws Exception {
+        User otherAdmin = account(UUID.randomUUID(), "other-admin@example.com", UserRole.ADMIN);
+        when(repository.findById(otherAdmin.getId())).thenReturn(Optional.of(otherAdmin));
+        MockHttpSession otherSession = sessionFor(otherAdmin);
+        for (String action : new String[]{"block", "unblock"}) {
+            mvc.perform(withCsrf(patch("/api/admin/users/" + otherAdmin.getId() + "/" + action), adminSession))
+                    .andExpect(status().isOk());
+        }
+        mvc.perform(get("/api/admin/users").session(otherSession)).andExpect(status().isUnauthorized());
+        assertTrue(otherSession.isInvalid());
+        mvc.perform(get("/api/admin/users").session(sessionFor(otherAdmin))).andExpect(status().isOk());
+    }
+
     @Test
     void revokesDeletedAccountsAndOutdatedAdminAuthority() throws Exception {
         ReflectionTestUtils.setField(admin, "role", UserRole.USER);

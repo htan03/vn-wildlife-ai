@@ -47,16 +47,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             unauthorized(response);
             return;
         }
+        String token = header.substring(7);
         UUID userId;
         try {
-            userId = tokens.verifyAndGetUserId(header.substring(7));
+            userId = tokens.verifyAndGetUserId(token);
         } catch (JwtException | IllegalArgumentException exception) {
             // Không ghi token vào log.
             unauthorized(response);
             return;
         }
         var user = users.findById(userId).orElse(null);
-        if (user == null || user.getStatus() != UserStatus.ACTIVE) {
+        // Chỉ kiểm tra ACTIVE là chưa đủ: sau khi mở khóa, token cấp trước lúc khóa sẽ dùng lại được.
+        if (user == null || user.getStatus() != UserStatus.ACTIVE
+                || !tokens.matchesVersion(token, user.getTokenVersion())) {
             unauthorized(response);
             return;
         }

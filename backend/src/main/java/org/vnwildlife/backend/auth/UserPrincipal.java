@@ -17,6 +17,8 @@ import java.util.UUID;
  */
 public class UserPrincipal extends User { // Kế thừa mở rộng từ User của Spring Security
     private final UUID id;
+    // Phiên bản token lúc đăng nhập, để phát hiện phiên đã bị thu hồi (REQ-25).
+    private final int tokenVersion;
 
     // Constructor tạo object UserPrincipal, nhận 1 user từ db (entity), rồi tạo ra 1 thẻ đăng nhập
     // để Spring Security dùng trong suốt request.
@@ -24,10 +26,15 @@ public class UserPrincipal extends User { // Kế thừa mở rộng từ User c
         super(user.getEmail(), user.getPasswordHash(),
                 AuthorityUtils.createAuthorityList("ROLE_" + user.getRole().name()));
         this.id = user.getId();
+        this.tokenVersion = user.getTokenVersion();
     }
 
     // Id để lọc dữ liệu của tôi (chống IDOR).
     public UUID getId() {
         return id;
+    }
+
+    public int getTokenVersion() {
+        return tokenVersion;
     }
 }

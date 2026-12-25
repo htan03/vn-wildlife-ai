@@ -46,7 +46,7 @@ class AuthLoginWhiteBoxTests {
         // WB-B-01: pilot 1-2F-4-5-6F-7F-8F-10-11, email tồn tại, đúng mật khẩu, ACTIVE.
         when(users.findByEmailIgnoreCase("user01@vnwildlife.test")).thenReturn(Optional.of(user01));
         when(encoder.matches("Test@1234", "$hash")).thenReturn(true);
-        when(tokens.issue(any())).thenReturn(
+        when(tokens.issue(any(), anyInt())).thenReturn(
                 new JwtTokenService.IssuedToken("a.b.c", Instant.now().plusSeconds(900), 900));
 
         LoginResponse res = service.login(new LoginRequest("user01@vnwildlife.test", "Test@1234"));
@@ -65,7 +65,7 @@ class AuthLoginWhiteBoxTests {
                 () -> service.login(new LoginRequest("unknown@vnwildlife.test", "Test@1234")));
         // Nhánh 2T: vẫn so khớp với mã băm giả để thời gian phản hồi tương đương (NFR-02).
         verify(encoder).matches("Test@1234", "$dummy");
-        verify(tokens, never()).issue(any());
+        verify(tokens, never()).issue(any(), anyInt());
     }
 
     @Test
@@ -76,7 +76,7 @@ class AuthLoginWhiteBoxTests {
 
         assertThrows(BadCredentialsException.class,
                 () -> service.login(new LoginRequest("user01@vnwildlife.test", "SaiMatKhau1")));
-        verify(tokens, never()).issue(any());
+        verify(tokens, never()).issue(any(), anyInt());
     }
 
     @Test
@@ -89,6 +89,6 @@ class AuthLoginWhiteBoxTests {
 
         assertThrows(LockedException.class,
                 () -> service.login(new LoginRequest("user01@vnwildlife.test", "Test@1234")));
-        verify(tokens, never()).issue(any());
+        verify(tokens, never()).issue(any(), anyInt());
     }
 }

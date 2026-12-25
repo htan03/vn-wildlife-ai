@@ -47,7 +47,7 @@ public class AuthServiceImpl implements AuthService {
         if (user.getStatus() != UserStatus.ACTIVE) {
             throw new LockedException("Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.");
         }
-        var token = tokens.issue(user.getId());
+        var token = tokens.issue(user.getId(), user.getTokenVersion());
         return new LoginResponse(token.value(), "Bearer", token.expiresIn(), token.expiresAt(), UserResponse.from(user));
     }
 

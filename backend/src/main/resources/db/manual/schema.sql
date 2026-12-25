@@ -13,6 +13,9 @@ CREATE TABLE IF NOT EXISTS public.users (
 -- Tài khoản mới và tài khoản đã có đều dùng NULL để biểu thị chưa có ảnh đại diện.
 ALTER TABLE public.users ADD COLUMN IF NOT EXISTS avatar_image_key VARCHAR(80);
 
+-- Phiên bản token: tăng 1 mỗi lần khóa tài khoản để thu hồi token và phiên cũ (REQ-25).
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS token_version INTEGER NOT NULL DEFAULT 0;
+
 CREATE TABLE IF NOT EXISTS public.species (
     id UUID PRIMARY KEY,
     model_class_code VARCHAR(100) UNIQUE,

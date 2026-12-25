@@ -189,6 +189,20 @@ class JwtAuthenticationTests {
         mvc.perform(get("/api/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + token)).andExpect(status().isUnauthorized());
     }
 
+    // REQ-25: mở khóa không khôi phục token cũ; chỉ lần đăng nhập mới tạo token dùng được.
+    @Test
+    void neverRestoresTokenIssuedBeforeBlocking() throws Exception {
+        String oldToken = login(user);
+        user.changeStatus(UserStatus.BLOCKED);
+        user.changeStatus(UserStatus.ACTIVE);
+        mvc.perform(get("/api/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + oldToken)).andExpect(status().isUnauthorized());
+        String newToken = login(user);
+        mvc.perform(get("/api/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + newToken)).andExpect(status().isOk());
+        // Mở khóa tài khoản đang ACTIVE không làm mất phiên hiện tại.
+        user.changeStatus(UserStatus.ACTIVE);
+        mvc.perform(get("/api/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + newToken)).andExpect(status().isOk());
+    }
+
     @Test
     void neverUsesAdminSessionForMobileApiOrCreatesAdminSessionFromJwt() throws Exception {
         String userToken = login(user);

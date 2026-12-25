@@ -478,13 +478,13 @@ class SubmissionManagementTests {
         var security = (org.springframework.security.core.context.SecurityContext)
                 session.getAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY);
         var principal = (UserPrincipal) security.getAuthentication().getPrincipal();
-        var result = mvc.perform(upload(body, bytes).header("Authorization", "Bearer " + tokens.issue(principal.getId()).value()))
+        var result = mvc.perform(upload(body, bytes).header("Authorization", "Bearer " + tokens.issue(principal.getId(), principal.getTokenVersion()).value()))
                 .andExpect(status().is(expectedStatus)).andReturn();
         return json.readTree(result.getResponse().getContentAsString());
     }
 
     private long fileCount() throws Exception { try (var files = Files.list(imageDirectory)) { return files.count(); } }
-    private String bearer(User user) { return "Bearer " + tokens.issue(user.getId()).value(); }
+    private String bearer(User user) { return "Bearer " + tokens.issue(user.getId(), user.getTokenVersion()).value(); }
     private User account(String email, UserRole role) {
         User user = new User(email, "unused-test-hash", "Người kiểm thử");
         ReflectionTestUtils.setField(user, "role", role); return users.saveAndFlush(user);

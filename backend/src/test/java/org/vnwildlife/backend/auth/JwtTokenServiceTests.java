@@ -30,7 +30,7 @@ class JwtTokenServiceTests {
     @Test
     void issuesSignedTokenWithExpectedLifetimeAndStableSubject() throws Exception {
         UUID id = UUID.randomUUID();
-        var issued = tokens.issue(id);
+        var issued = tokens.issue(id, 0);
         var jwt = SignedJWT.parse(issued.value());
         assertEquals(id, tokens.verifyAndGetUserId(issued.value()));
         assertEquals(JWSAlgorithm.HS256, jwt.getHeader().getAlgorithm());
@@ -76,8 +76,23 @@ class JwtTokenServiceTests {
     }
 
     @Test
+    void matchesOnlyTheVersionSignedIntoTheToken() throws Exception {
+        String token = tokens.issue(UUID.randomUUID(), 3).value();
+        assertTrue(tokens.matchesVersion(token, 3));
+        assertFalse(tokens.matchesVersion(token, 4));
+        assertFalse(tokens.matchesVersion("not-a-jwt", 3));
+        // Token kiểu cũ: chữ ký đúng nhưng không có claim phiên bản.
+        Instant now = Instant.now();
+        var legacy = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), new JWTClaimsSet.Builder().issuer("test-issuer")
+                .audience("test-mobile").subject(UUID.randomUUID().toString()).issueTime(Date.from(now.minusSeconds(10)))
+                .expirationTime(Date.from(now.plusSeconds(300))).build());
+        legacy.sign(new MACSigner(KEY));
+        assertFalse(tokens.matchesVersion(legacy.serialize(), 0));
+    }
+
+    @Test
     void rejectsTamperingAndInvalidConfiguration() {
-        String token = tokens.issue(UUID.randomUUID()).value();
+        String token = tokens.issue(UUID.randomUUID(), 0).value();
         String[] parts = token.split("\\.");
         parts[1] = Base64.getUrlEncoder().withoutPadding().encodeToString("{\"sub\":\"forged\"}".getBytes(StandardCharsets.UTF_8));
         assertThrows(JwtException.class, () -> tokens.verifyAndGetUserId(String.join(".", parts)));
@@ -93,9 +108,9 @@ class JwtTokenServiceTests {
     void temporaryKeysAreDifferentAfterRestartButConfiguredKeysRemainCompatible() {
         var first = new JwtTokenService("", "issuer", "app", Duration.ofMinutes(15));
         var restarted = new JwtTokenService("", "issuer", "app", Duration.ofMinutes(15));
-        assertThrows(JwtException.class, () -> restarted.verifyAndGetUserId(first.issue(UUID.randomUUID()).value()));
+        assertThrows(JwtException.class, () -> restarted.verifyAndGetUserId(first.issue(UUID.randomUUID(), 0).value()));
         UUID userId = UUID.randomUUID();
         var sameConfiguration = new JwtTokenService(SECRET, "test-issuer", "test-mobile", Duration.ofMinutes(15));
-        assertEquals(userId, sameConfiguration.verifyAndGetUserId(tokens.issue(userId).value()));
+        assertEquals(userId, sameConfiguration.verifyAndGetUserId(tokens.issue(userId, 0).value()));
     }
 }

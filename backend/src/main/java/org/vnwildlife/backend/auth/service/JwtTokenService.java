@@ -21,6 +21,8 @@ import java.util.UUID;
 
 @Service
 public class JwtTokenService {
+    // Tên claim chứa phiên bản token của tài khoản
+    private static final String VERSION_CLAIM = "ver";
     private final JwtEncoder encoder;
     private final NimbusJwtDecoder decoder;
     private final String issuer;
@@ -60,12 +62,13 @@ public class JwtTokenService {
 
     public record IssuedToken(String value, Instant expiresAt, long expiresIn) {}
 
-    public IssuedToken issue(UUID userId) {
+    // tokenVersion lấy từ User lúc đăng nhập, được ký chung nên app không sửa được.
+    public IssuedToken issue(UUID userId, int tokenVersion) {
         Instant issuedAt = Instant.now().truncatedTo(ChronoUnit.SECONDS);
         Instant expiresAt = issuedAt.plus(accessTokenTtl);
         var claims = JwtClaimsSet.builder().issuer(issuer).audience(List.of(audience))
                 .subject(userId.toString()).issuedAt(issuedAt).expiresAt(expiresAt)
-                .id(UUID.randomUUID().toString()).build();
+                .id(UUID.randomUUID().toString()).claim(VERSION_CLAIM, tokenVersion).build();
         var header = JwsHeader.with(MacAlgorithm.HS256).type("JWT").build();
         String value = encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
         return new IssuedToken(value, expiresAt, accessTokenTtl.toSeconds());
@@ -82,6 +85,17 @@ public class JwtTokenService {
         }
         if (!userId.toString().equals(subject)) throw new JwtException("JWT subject must be a canonical UUID");
         return userId;
+    }
+
+    // Token có còn đúng phiên bản hiện tại của tài khoản không (REQ-25)?
+    // false khi tài khoản đã bị khóa sau lúc cấp token, hoặc token kiểu cũ không có claim này.
+    public boolean matchesVersion(String token, int currentVersion) {
+        try {
+            return decoder.decode(token).getClaim(VERSION_CLAIM) instanceof Number version
+                    && version.longValue() == currentVersion;
+        } catch (JwtException exception) {
+            return false; // ví dụ token vừa hết hạn đúng lúc này
+        }
     }
 
     private byte[] signingKey(String secretBase64) {

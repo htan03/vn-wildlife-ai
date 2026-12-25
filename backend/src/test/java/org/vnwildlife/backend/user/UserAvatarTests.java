@@ -262,7 +262,7 @@ class UserAvatarTests {
     }
 
     private String bearer(User user) {
-        return "Bearer " + tokens.issue(user.getId()).value();
+        return "Bearer " + tokens.issue(user.getId(), user.getTokenVersion()).value();
     }
 
     private MockHttpSession session(User user) {

@@ -33,7 +33,10 @@ public class ActiveUserFilter extends OncePerRequestFilter {
             // Phiên cũ chưa chứa UUID phải đăng nhập lại để xác định tài khoản an toàn.
             User currentUser = authentication.getPrincipal() instanceof UserPrincipal principal
                     ? userRepository.findById(principal.getId()).orElse(null) : null;
-            if (currentUser == null || currentUser.getStatus() != UserStatus.ACTIVE) {
+            // Khóa rồi mở khóa trước khi phiên này gửi request tiếp theo: trạng thái đã là ACTIVE,
+            // nhưng phiên bản token khác nên phiên cũ vẫn bị kết thúc (REQ-25).
+            if (currentUser == null || currentUser.getStatus() != UserStatus.ACTIVE
+                    || ((UserPrincipal) authentication.getPrincipal()).getTokenVersion() != currentUser.getTokenVersion()) {
                 new SecurityContextLogoutHandler()  .logout(request, response, authentication);
                 if (request.getRequestURI().startsWith(request.getContextPath() + "/api/")) {
                     response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
