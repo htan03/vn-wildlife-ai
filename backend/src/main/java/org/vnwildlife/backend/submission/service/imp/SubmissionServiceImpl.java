@@ -410,7 +410,8 @@ public class SubmissionServiceImpl implements SubmissionService {
                 item.getPredictedSpecies().getId(), item.getPredictedSpecies().getDisplayName(), item.getConfidence(),
                 confirmed == null ? null : confirmed.getId(), confirmed == null ? null : confirmed.getDisplayName(),
                 item.getStatus(), item.getCapturedAt(), item.getSubmittedAt(),
-                (administrator ? "/api/admin/submissions/" : "/api/me/submissions/") + item.getId() + "/image");
+                (administrator ? "/api/admin/submissions/" : "/api/me/submissions/") + item.getId() + "/image",
+                item.getStatus() == SubmissionStatus.REJECTED ? item.getRejectionReason() : null);
     }
 
     // Entity -> DTO admin: thêm người gửi, vị trí GPS (bảng riêng submission_locations) và thông tin quyết định.

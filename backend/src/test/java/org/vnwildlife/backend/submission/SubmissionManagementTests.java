@@ -289,6 +289,14 @@ class SubmissionManagementTests {
                 .andExpect(redirectedUrl("/admin/submissions"))
                 .andExpect(flash().attribute("successMessage", containsString("Đã từ chối")));
         assertEquals("Ảnh quá mờ để xác nhận", submissions.findById(second).orElseThrow().getRejectionReason());
+        mvc.perform(get("/api/me/submissions/{id}", second).header("Authorization", bearer(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rejectionReason").value("Ảnh quá mờ để xác nhận"));
+        mvc.perform(get("/api/me/submissions/{id}", second).header("Authorization", bearer(other)))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/me/submissions/{id}", first).header("Authorization", bearer(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rejectionReason").doesNotExist());
         assertEquals(NotificationType.REJECTED, notifications.findAll().stream()
                 .filter(n -> n.getSubmission().getId().equals(second)).findFirst().orElseThrow().getType());
 
