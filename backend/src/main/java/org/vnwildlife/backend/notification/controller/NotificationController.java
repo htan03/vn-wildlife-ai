@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import org.vnwildlife.backend.auth.UserPrincipal;
 import org.vnwildlife.backend.notification.dto.NotificationPageResponse;
+import org.vnwildlife.backend.notification.dto.NotificationReadResponse;
 import org.vnwildlife.backend.notification.dto.NotificationResponse;
 import org.vnwildlife.backend.notification.dto.UnreadCountResponse;
 import org.vnwildlife.backend.notification.service.NotificationService;
@@ -41,18 +42,26 @@ public class NotificationController {
         return notificationService.unreadCount(principal.getId());
     }
 
-    // Hàm 3: open, GET /api/me/notifications/{id}
+    // Hàm 3: open, GET /api/me/notifications/{id}. Chỉ xem, không đổi số chưa đọc.
     @GetMapping("/{id}")
     public NotificationResponse open(@AuthenticationPrincipal UserPrincipal principal,
                                      @PathVariable UUID id) {
         return notificationService.openMine(principal.getId(), id); // truyền đúng tham số từ service
     }
 
+    // Hàm 4: markRead, PATCH /api/me/notifications/{id}/read. App gọi sau khi Hàm 3 thành công.
+    // PATCH vì chỉ sửa một phần (trạng thái đọc) của thông báo đã có.
+    @PatchMapping("/{id}/read")
+    public NotificationReadResponse markRead(@AuthenticationPrincipal UserPrincipal principal,
+                                             @PathVariable UUID id) {
+        return notificationService.markRead(principal.getId(), id);
+    }
+
     // Hàm phụ paging: kiểm tra tham số và sắp xếp
     private static PageRequest paging(int page, int size) {
         if(page < 0 || size < 1 || size > 100) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "page phải lớn hơn 0, size từ 1 đến 100");
+                    "page phải >= 0, size từ 1 đến 100");
         }
         // Sắp xếp giảm dần theo time tạo, nếu trùng time thì sắp xếp theo id.
         Sort newestFirst  = Sort.by(Sort.Direction.DESC, "createdAt")

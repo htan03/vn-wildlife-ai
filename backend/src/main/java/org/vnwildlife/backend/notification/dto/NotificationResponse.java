@@ -17,14 +17,16 @@ public record NotificationResponse(
         NotificationType type,       // APPROVED hiện nút "Mở nhật ký"; REJECTED hiện nút "Xem đóng góp"
         boolean read,                // đổi từ readAt != null; app chỉ cần biết chưa đọc thì in đậm nếu
         Instant createdAt,           // giờ
-        UUID submissionId,           // nút mở chi tiết đóng góp / nhật ký
+        UUID submissionId,           // nút mở chi tiết đóng góp (REJECTED)
+        UUID diaryEntryId,           // nút mở mục nhật ký, app gọi GET /api/me/diary/{id}; chỉ có khi APPROVED, còn lại null
         String message,              // câu ghép sẵn ví dụ "Loài được xác nhận: Rắn lục đuôi đỏ." hoặc "Lý do: Ảnh quá mờ…".
         String confirmedSpeciesName, // chỉ có khi APPROVED, còn lại null
         String rejectionReason       // chỉ có khi REJECTED, còn lại null
 ) {
     // Phần 2: hàm static from(Entity) để đổi Entity thành Response
-    // from(Notification): đổi entity thành DTO, gọi TRONG transaction của service, bỏ dữ liệu vào khuôn
-    public static NotificationResponse from(Notification n) {
+    // from(...): đổi entity thành DTO, gọi TRONG transaction của service, bỏ dữ liệu vào khuôn
+    // diaryEntryId do service tìm và truyền vào, vì Notification không có quan hệ trực tiếp với nhật ký
+    public static NotificationResponse from(Notification n, UUID diaryEntryId) {
         // Việc 1: lấy đóng góp
         Submission s = n.getSubmission();
 
@@ -47,6 +49,7 @@ public record NotificationResponse(
                 n.isRead(),
                 n.getCreatedAt(),
                 s.getId(),
+                diaryEntryId,
                 message,
                 speciesName,
                 reason

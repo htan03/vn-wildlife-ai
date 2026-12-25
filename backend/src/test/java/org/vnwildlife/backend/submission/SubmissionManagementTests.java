@@ -400,6 +400,57 @@ class SubmissionManagementTests {
         }
     }
 
+    // REQ-20: xem danh sách/chi tiết không đổi số chưa đọc; chỉ PATCH .../read mới đổi, gọi lại không giảm thêm.
+    @Test void marksNotificationReadOnlyOnExplicitRequestAndLinksDiary() throws Exception {
+        UUID approved = pendingId(imageBytes, ownerSession), rejected = pendingId(imageBytes, ownerSession);
+        service.approve(admin.getId(), approved, predicted.getId());
+        service.reject(admin.getId(), rejected, "Ảnh quá mờ để xác nhận");
+        String diaryId = diaryEntries.findAll().getFirst().getId().toString();
+        String approvedUrl = notificationUrl(approved), rejectedUrl = notificationUrl(rejected);
+
+        // Danh sách: thông báo duyệt có mã nhật ký, thông báo từ chối thì không.
+        var list = json.readTree(mvc.perform(get("/api/me/notifications").header("Authorization", bearer(owner)))
+                .andExpect(jsonPath("$.unreadCount").value(2)).andReturn().getResponse().getContentAsString());
+        for (JsonNode item : list.get("content")) {
+            if (item.get("type").asText().equals("APPROVED")) assertEquals(diaryId, item.get("diaryEntryId").asText());
+            else assertTrue(item.get("diaryEntryId").isNull());
+        }
+        // Mở chi tiết hai lần: vẫn chưa đọc, số chưa đọc vẫn là 2. Mã nhật ký mở được mục nhật ký thật.
+        for (int i = 0; i < 2; i++) mvc.perform(get(approvedUrl).header("Authorization", bearer(owner))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.read").value(false)).andExpect(jsonPath("$.diaryEntryId").value(diaryId));
+        mvc.perform(get(rejectedUrl).header("Authorization", bearer(owner))).andExpect(jsonPath("$.diaryEntryId").value(nullValue()));
+        mvc.perform(get("/api/me/diary/" + diaryId).header("Authorization", bearer(owner))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.submissionId").value(approved.toString()));
+        expectUnread(2);
+
+        // Của người khác, không tồn tại -> 404; không có JWT -> 401; id sai định dạng -> 400. Không có gì thay đổi.
+        mvc.perform(patch(approvedUrl + "/read").header("Authorization", bearer(other))).andExpect(status().isNotFound());
+        mvc.perform(patch("/api/me/notifications/" + UUID.randomUUID() + "/read").header("Authorization", bearer(owner)))
+                .andExpect(status().isNotFound());
+        mvc.perform(patch(approvedUrl + "/read")).andExpect(status().isUnauthorized());
+        mvc.perform(patch("/api/me/notifications/abc/read").header("Authorization", bearer(owner))).andExpect(status().isBadRequest());
+        expectUnread(2);
+
+        // Đánh dấu đọc: còn 1; gọi lại vẫn là 1 và thời điểm đọc giữ nguyên.
+        mvc.perform(patch(approvedUrl + "/read").header("Authorization", bearer(owner))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.read").value(true)).andExpect(jsonPath("$.unreadCount").value(1));
+        Instant readAt = notificationOf(approved).getReadAt();
+        mvc.perform(patch(approvedUrl + "/read").header("Authorization", bearer(owner))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.unreadCount").value(1));
+        assertNotNull(readAt); assertEquals(readAt, notificationOf(approved).getReadAt());
+        mvc.perform(get(approvedUrl).header("Authorization", bearer(owner))).andExpect(jsonPath("$.read").value(true));
+        expectUnread(1);
+    }
+
+    private org.vnwildlife.backend.notification.entity.Notification notificationOf(UUID submissionId) {
+        return notifications.findAll().stream().filter(n -> n.getSubmission().getId().equals(submissionId)).findFirst().orElseThrow();
+    }
+    private String notificationUrl(UUID submissionId) { return "/api/me/notifications/" + notificationOf(submissionId).getId(); }
+    private void expectUnread(int count) throws Exception {
+        mvc.perform(get("/api/me/notifications/unread-count").header("Authorization", bearer(owner)))
+                .andExpect(jsonPath("$.unreadCount").value(count));
+    }
+
     private UUID pendingId(byte[] image, MockHttpSession session) throws Exception {
         return UUID.fromString(send(metadata(UUID.randomUUID()), image, session, 201).get("id").asText());
     }

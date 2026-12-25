@@ -2,6 +2,7 @@ package org.vnwildlife.backend.notification.service;
 
 import org.springframework.data.domain.Pageable;
 import org.vnwildlife.backend.notification.dto.NotificationPageResponse;
+import org.vnwildlife.backend.notification.dto.NotificationReadResponse;
 import org.vnwildlife.backend.notification.dto.NotificationResponse;
 import org.vnwildlife.backend.notification.dto.UnreadCountResponse;
 import org.vnwildlife.backend.submission.entity.Submission;
@@ -23,8 +24,12 @@ public interface NotificationService {
     // Đếm số thông báo chưa đọc (hiện trên chuông).
     UnreadCountResponse unreadCount(UUID authenticatedUserId);
 
-    // Mở chi tiết và đánh dấu đã đọc.
+    // Mở chi tiết, CHỈ ĐỌC: không làm thay đổi số chưa đọc.
     // Không có hoặc không phải của tôi -> 404.
     NotificationResponse openMine(UUID authenticatedUserId, UUID notificationId);
+
+    // Đánh dấu đã đọc, app gọi sau khi mở chi tiết thành công. Gọi lại nhiều lần kết quả vẫn như một lần.
+    // Không có hoặc không phải của tôi -> 404.
+    NotificationReadResponse markRead(UUID authenticatedUserId, UUID notificationId);
 
 }
