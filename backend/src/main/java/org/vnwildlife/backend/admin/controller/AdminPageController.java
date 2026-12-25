@@ -47,4 +47,12 @@ public class AdminPageController {
         model.addAttribute("pageTitle", "Người dùng");
         return "admin/users";
     }
+
+    // Bản đồ nội bộ (REQ-28). Trang chỉ là khung; các điểm do admin-map.js gọi API để lấy.
+    @GetMapping("/map")
+    public String map(Model model, Principal principal) {
+        model.addAttribute("email", principal.getName());
+        model.addAttribute("pageTitle", "Bản đồ nội bộ");
+        return "admin/map";
+    }
 }

@@ -1,0 +1,16 @@
+/* Chỉ định dạng trang Bản đồ nội bộ; dùng lại màu, font và layout admin hiện có. */
+.map-page .map-tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 16px 20px; }
+.map-page .map-tools label { font-size: 12px; color: var(--muted); }
+.map-page .map-tools select { min-width: 220px; padding: 9px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); font: inherit; color: var(--ink); }
+.map-page .map-tools [role=status] { margin-left: auto; font-size: 12px; color: var(--muted); }
+.map-page .map-tools .is-error { color: var(--clay); }
+/* Leaflet bắt buộc khung bản đồ phải có chiều cao. isolation giữ bản đồ nằm dưới menu trên màn hình nhỏ. */
+.map-page .map-canvas { height: 600px; isolation: isolate; background: #edf1e6; }
+.map-page .leaflet-container { font: inherit; }
+/* Nhiều ghi nhận cùng tọa độ: khung thông tin liệt kê từng ghi nhận, dài thì cuộn. */
+.map-page .map-popup { max-height: 260px; padding-bottom: 2px; overflow-y: auto; }
+.map-page .map-popup article + article { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.map-page .map-popup strong { font-size: 14px; }
+.map-page .map-popup div { overflow-wrap: anywhere; }
+.map-page .map-popup a { display: inline-block; color: var(--green); font-weight: 700; text-decoration: underline; }
+@media (max-width: 760px) { .map-page .map-canvas { height: 420px; } }

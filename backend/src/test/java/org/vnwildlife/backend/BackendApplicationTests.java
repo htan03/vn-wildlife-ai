@@ -64,6 +64,9 @@ class BackendApplicationTests {
     // Cho trang Tổng quan.
     @MockitoBean
     private org.vnwildlife.backend.dashboard.service.DashboardService dashboardService;
+    // Cho hai bản đồ.
+    @MockitoBean
+    private org.vnwildlife.backend.map.service.MapService mapService;
 
     private MockMvc mvc;
     private User currentUser;

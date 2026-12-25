@@ -31,7 +31,7 @@ public class ApiSecurityConfig {
                                                      @Value("${app.cors.allowed-origin-patterns:http://localhost:[*],http://127.0.0.1:[*]}")
                                                      List<String> allowedOrigins) throws Exception {
         // Chỉ nhận các đường dẫn api trong securityMatcher, khác chuyển sang chain của SecurityConfig.
-        http.securityMatcher("/api/auth/**", "/api/me", "/api/me/**", "/api/submissions", "/api/submissions/**")
+        http.securityMatcher("/api/auth/**", "/api/me", "/api/me/**", "/api/submissions", "/api/submissions/**", "/api/map/**")
                 // Trình duyệt gửi OPTIONS trước POST JSON hoặc request có Bearer.
                 // Xử lý CORS trước bộ lọc JWT để request kiểm tra trước nhận được phản hồi hợp lệ.
                 .cors(cors -> cors.configurationSource(apiCorsConfiguration(allowedOrigins)))
@@ -63,6 +63,7 @@ public class ApiSecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/submissions").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/me/notifications", "/api/me/notifications/**").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/me/diary", "/api/me/diary/**").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/map/density").authenticated()
                         .anyRequest().denyAll()); // còn lại chặn hết
         return http.build();
     }

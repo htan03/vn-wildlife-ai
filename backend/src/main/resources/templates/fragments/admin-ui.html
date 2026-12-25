@@ -56,7 +56,7 @@
           </svg>
           <span>Người dùng</span>
         </a>
-        <a class="nav-link" href="#" aria-disabled="true" data-unavailable="Bản đồ nội bộ">
+        <a class="nav-link" th:href="@{/admin/map}" href="/admin/map" th:classappend="${activePage == 'map'} ? 'is-active' : ''" th:attr="aria-current=${activePage == 'map' ? 'page' : null}">
           <svg class="icon " viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15"></path>
           </svg>
