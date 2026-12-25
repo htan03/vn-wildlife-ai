@@ -59,6 +59,7 @@ public class ApiSecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register").permitAll() // everyone
                         .requestMatchers(HttpMethod.GET, "/api/me", "/api/me/avatar", "/api/me/submissions", "/api/me/submissions/**").authenticated() // phải có JWT, chỉ kiểm tra đã đăng nhập chưa
                         .requestMatchers(HttpMethod.PUT, "/api/me/avatar").authenticated()
+                        .requestMatchers(HttpMethod.DELETE, "/api/me/avatar").authenticated()
                         .requestMatchers(HttpMethod.PATCH, "/api/me").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/submissions").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/me/notifications", "/api/me/notifications/**").authenticated()
@@ -78,6 +79,12 @@ public class ApiSecurityConfig {
         configuration.setAllowCredentials(false);
         configuration.setMaxAge(600L);
         var source = new UrlBasedCorsConfigurationSource();
+        // Chỉ ảnh đại diện được phép DELETE. Đăng ký trước "/api/**" vì Spring dùng dòng khớp đầu tiên.
+        var avatar = new CorsConfiguration(configuration);
+        // Gán danh sách mới, không dùng addAllowedMethod: bản sao dùng chung danh sách với bản gốc,
+        // thêm vào đây sẽ mở DELETE cho mọi API.
+        avatar.setAllowedMethods(List.of("GET", "PUT", "DELETE", "OPTIONS"));
+        source.registerCorsConfiguration("/api/me/avatar", avatar);
         source.registerCorsConfiguration("/api/**", configuration);
         return source;
     }

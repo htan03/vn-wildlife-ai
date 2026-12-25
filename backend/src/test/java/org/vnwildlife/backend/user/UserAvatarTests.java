@@ -42,6 +42,7 @@ import java.util.UUID;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
@@ -201,6 +202,49 @@ class UserAvatarTests {
         avatars.replace(id, image(0xff0022cc));
         assertFalse(Files.exists(avatarDirectory.resolve(firstKey)));
         assertTrue(Files.exists(avatarDirectory.resolve(users.findById(id).orElseThrow().getAvatarImageKey())));
+    }
+
+    // REQ-04: gỡ ảnh của chính mình, xóa file; gỡ khi chưa có ảnh không báo lỗi.
+    @Test
+    void removesOnlyOwnAvatarAndItsFileAndIsSafeToRepeat() throws Exception {
+        avatars.replace(owner.getId(), image(0xffcc0000));
+        avatars.replace(other.getId(), image(0xff0022cc));
+        String ownerKey = users.findById(owner.getId()).orElseThrow().getAvatarImageKey();
+        String otherKey = users.findById(other.getId()).orElseThrow().getAvatarImageKey();
+        String ownerToken = bearer(owner);
+        String origin = "http://localhost:54321";
+
+        // Không có JWT -> 401, ảnh còn nguyên. Flutter Web hỏi trước (OPTIONS) phải được cho phép.
+        mvc.perform(delete("/api/me/avatar")).andExpect(status().isUnauthorized());
+        assertTrue(Files.exists(avatarDirectory.resolve(ownerKey)));
+        mvc.perform(options("/api/me/avatar").header("Origin", origin).header("Access-Control-Request-Method", "DELETE")
+                        .header("Access-Control-Request-Headers", "authorization"))
+                .andExpect(status().isOk()).andExpect(header().string("Access-Control-Allow-Origin", origin));
+
+        // Lần 2 gọi khi đã không còn ảnh: vẫn 200, kết quả như lần 1.
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(delete("/api/me/avatar").header(HttpHeaders.AUTHORIZATION, ownerToken))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(owner.getId().toString()))
+                    .andExpect(jsonPath("$.avatarUrl").value(nullValue()));
+        }
+        assertFalse(Files.exists(avatarDirectory.resolve(ownerKey)));
+        mvc.perform(get("/api/me/avatar").header(HttpHeaders.AUTHORIZATION, ownerToken)).andExpect(status().isNotFound());
+        // Ảnh của người khác không bị ảnh hưởng.
+        assertEquals(otherKey, users.findById(other.getId()).orElseThrow().getAvatarImageKey());
+        assertTrue(Files.exists(avatarDirectory.resolve(otherKey)));
+    }
+
+    // NFR-05: lưu database thất bại thì ảnh cũ còn nguyên cả dữ liệu lẫn file.
+    @Test
+    void keepsAvatarWhenRemovalRollsBack() throws Exception {
+        avatars.replace(owner.getId(), image(0xffcc0000));
+        String key = users.findById(owner.getId()).orElseThrow().getAvatarImageKey();
+        new TransactionTemplate(transactions).executeWithoutResult(status -> {
+            avatars.remove(owner.getId());
+            status.setRollbackOnly();
+        });
+        assertEquals(key, users.findById(owner.getId()).orElseThrow().getAvatarImageKey());
+        assertTrue(Files.exists(avatarDirectory.resolve(key)));
     }
 
     private MockMultipartFile image(int color) throws Exception {

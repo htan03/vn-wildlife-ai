@@ -50,6 +50,29 @@ public class UserAvatarService {
         return UserResponse.from(users.saveAndFlush(user));
     }
 
+    // Gỡ ảnh đại diện (REQ-04). Hàm gọi: UserAvatarController, DELETE /api/me/avatar
+    @Transactional
+    public UserResponse remove(UUID userId) {
+        // Khóa dòng như lúc đổi ảnh: gỡ và đổi ảnh cùng lúc phải lần lượt, để xóa đúng file cũ.
+        User user = requireActiveUser(users.findByIdForAvatarUpdate(userId).orElseThrow(this::userNotFound));
+        String oldKey = user.getAvatarImageKey();
+        // Chưa có ảnh: không báo lỗi, không thay đổi gì.
+        if (oldKey == null) {
+            return UserResponse.from(user);
+        }
+
+        // Chỉ xóa file SAU KHI database lưu xong. Xóa trước mà lưu lỗi thì tài khoản trỏ tới ảnh không còn.
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                images.delete(oldKey);
+            }
+        });
+
+        user.changeAvatar(null);
+        return UserResponse.from(users.saveAndFlush(user));
+    }
+
     public Resource getOwnAvatar(UUID userId) {
         return images.load(requireActiveUser(findUser(userId)).getAvatarImageKey());
     }
