@@ -45,6 +45,11 @@ public interface SubmissionRepository extends JpaRepository<Submission, UUID> {
     @EntityGraph(attributePaths = {"user", "predictedSpecies"})
     List<Submission> findTop10ByStatusOrderBySubmittedAtDescIdDesc(SubmissionStatus status);
 
+    // Chống duyệt trùng (REQ-18): người này đã có đóng góp nào cùng ảnh, cùng loài xác nhận, ở trạng thái này chưa?
+    // So ảnh bằng mã băm SHA-256: ảnh giống từng byte thì mã giống nhau.
+    boolean existsByUser_IdAndImageSha256AndConfirmedSpecies_IdAndStatus(
+            UUID userId, String imageSha256, UUID confirmedSpeciesId, SubmissionStatus status);
+
     //  Đọc kèm khóa (SELECT ... FOR UPDATE) trong transaction:  hai admin quyết định cùng 1 đóng góp phải lần lượt (REQ-19).
     @Lock(LockModeType.PESSIMISTIC_WRITE) // khóa bi quan để ghi
     @Query("select s from Submission s where s.id = :id") // Hibernate thêm FOR UPDATE vào câu SQL, giả định có tranh chấp khóa cho chắc

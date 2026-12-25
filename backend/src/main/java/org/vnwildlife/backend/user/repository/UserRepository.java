@@ -26,6 +26,11 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     @Query("select u from User u where u.id = :id")
     Optional<User> findByIdForAvatarUpdate(@Param("id") UUID id);
 
+    // Khóa dòng người gửi khi duyệt đóng góp: các lần duyệt của cùng một người gửi phải lần lượt (REQ-19).
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from User u where u.id = :id")
+    Optional<User> findByIdForApproval(@Param("id") UUID id);
+
     @Query("""
             select u from User u
             where (:keyword is null or lower(u.displayName) like :keyword escape '!'

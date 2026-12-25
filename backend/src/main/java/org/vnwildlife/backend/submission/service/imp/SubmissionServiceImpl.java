@@ -322,7 +322,17 @@ public class SubmissionServiceImpl implements SubmissionService {
             Species confirmed = species.findByIdAndActiveTrue(confirmedSpeciesId)
                     .orElseThrow(this::invalidSpecies);
 
-            // 6. Ghi quyết định + tạo thông báo + tạo mục nhật ký trong cùng transaction
+            // 6. Cùng người gửi + cùng ảnh + cùng loài đã được duyệt ở đóng góp khác -> 409 (E406)
+            // Khóa người gửi TRƯỚC khi kiểm tra: hai admin duyệt hai đóng góp trùng nhau cùng lúc
+            // thì người sau phải chờ người trước lưu xong, nên chắc chắn thấy bản đã duyệt.
+            UUID senderId = submission.getUser().getId();
+            users.findByIdForApproval(senderId);
+            if (submissions.existsByUser_IdAndImageSha256AndConfirmedSpecies_IdAndStatus(
+                    senderId, submission.getImageSha256(), confirmed.getId(), SubmissionStatus.APPROVED)) {
+                throw new DuplicateApprovalException();
+            }
+
+            // 7. Ghi quyết định + tạo thông báo + tạo mục nhật ký trong cùng transaction
             submission.approve(confirmed, admin);
             notificationService.createForDecision(submission);
             diaryService.createForApproval(submission);

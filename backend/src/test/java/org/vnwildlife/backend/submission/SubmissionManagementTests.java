@@ -339,6 +339,77 @@ class SubmissionManagementTests {
         mvc.perform(get("/admin/submissions").param("status", "APPROVED").session(ownerSession)).andExpect(status().isForbidden());
     }
 
+    // REQ-18/E406: chỉ chặn khi trùng ĐỦ ba thứ: người gửi, ảnh, loài xác nhận.
+    @Test void blocksDuplicateApprovalAndSuggestsRejectReason() throws Exception {
+        Species another = species.saveAndFlush(new Species("Loài khác"));
+        byte[] otherImage = pngBytes(9, 5);
+        UUID first = pendingId(imageBytes, ownerSession), duplicate = pendingId(imageBytes, ownerSession);
+        UUID sameImageOtherSpecies = pendingId(imageBytes, ownerSession);
+        UUID sameSpeciesOtherImage = pendingId(otherImage, ownerSession);
+        UUID otherSender = pendingId(imageBytes, otherSession);
+        service.approve(admin.getId(), first, predicted.getId());
+
+        var page = mvc.perform(get("/admin/submissions/" + duplicate).session(adminSession)).andReturn();
+        CsrfToken csrf = (CsrfToken) page.getRequest().getAttribute(CsrfToken.class.getName());
+        var blocked = mvc.perform(post("/admin/submissions/" + duplicate + "/approve").session(adminSession)
+                        .header(csrf.getHeaderName(), csrf.getToken()).param("speciesId", predicted.getId().toString()))
+                .andExpect(redirectedUrl("/admin/submissions/" + duplicate))
+                .andExpect(flash().attribute("errorMessage", "Ảnh này đã có ghi nhận được duyệt cho loài đã chọn"))
+                .andReturn();
+        // Lý do gợi ý được điền sẵn vào ô Từ chối; đóng góp vẫn chờ duyệt, không có gì được tạo thêm.
+        mvc.perform(get("/admin/submissions/" + duplicate).session(adminSession).flashAttrs(new HashMap<>(blocked.getFlashMap())))
+                .andExpect(content().string(containsString(">Trùng ghi nhận cùng ảnh và loài</textarea>")));
+        assertEquals(SubmissionStatus.PENDING_REVIEW, submissions.findById(duplicate).orElseThrow().getStatus());
+        assertEquals(1, notifications.count()); assertEquals(1, diaryEntries.count());
+
+        // Gửi lại quyết định của chính bản đã duyệt không bị coi là trùng với bản thân (REQ-19).
+        service.approve(admin.getId(), first, predicted.getId());
+        assertEquals(1, diaryEntries.count());
+
+        // Khác một trong ba thứ thì vẫn duyệt được; bản trùng thì từ chối được với lý do gợi ý.
+        service.approve(admin.getId(), sameImageOtherSpecies, another.getId());
+        service.approve(admin.getId(), sameSpeciesOtherImage, predicted.getId());
+        service.approve(admin.getId(), otherSender, predicted.getId());
+        assertEquals(4, diaryEntries.count());
+        service.reject(admin.getId(), duplicate, DuplicateApprovalException.SUGGESTED_REASON);
+        assertEquals(SubmissionStatus.REJECTED, submissions.findById(duplicate).orElseThrow().getStatus());
+    }
+
+    // REQ-19: hai admin duyệt hai đóng góp trùng nhau CÙNG LÚC -> đúng một bản được duyệt.
+    // Lặp nhiều vòng vì lỗi do chạy đồng thời không phải lần nào cũng lộ ra.
+    @Test void concurrentDuplicateApprovalsKeepExactlyOne() throws Exception {
+        for (int round = 1; round <= 10; round++) {
+            byte[] image = pngBytes(10 + round, 6);
+            UUID left = pendingId(image, ownerSession), right = pendingId(image, ownerSession);
+            CyclicBarrier start = new CyclicBarrier(2);
+            int blocked = 0;
+            try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+                List<Future<?>> results = new ArrayList<>();
+                for (UUID id : List.of(left, right)) results.add(executor.submit(() -> {
+                    start.await(15, TimeUnit.SECONDS);
+                    return service.approve(admin.getId(), id, predicted.getId());
+                }));
+                for (Future<?> result : results) {
+                    try { result.get(25, TimeUnit.SECONDS); }
+                    catch (ExecutionException exception) {
+                        assertInstanceOf(DuplicateApprovalException.class, exception.getCause()); blocked++;
+                    }
+                }
+            }
+            assertEquals(1, blocked); assertEquals(round, diaryEntries.count());
+        }
+    }
+
+    private UUID pendingId(byte[] image, MockHttpSession session) throws Exception {
+        return UUID.fromString(send(metadata(UUID.randomUUID()), image, session, 201).get("id").asText());
+    }
+
+    private byte[] pngBytes(int width, int height) throws IOException {
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB), "png", output);
+        return output.toByteArray();
+    }
+
     private Map<String,Object> metadata(UUID clientId) {
         Map<String,Object> body = new LinkedHashMap<>();
         body.put("clientSubmissionId", clientId); body.put("capturedAt", "2025-01-01T00:00:00Z");

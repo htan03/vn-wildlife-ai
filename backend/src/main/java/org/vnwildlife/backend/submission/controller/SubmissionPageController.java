@@ -8,6 +8,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.vnwildlife.backend.auth.UserPrincipal;
 import org.vnwildlife.backend.submission.SubmissionStatus;
+import org.vnwildlife.backend.submission.service.DuplicateApprovalException;
 import org.vnwildlife.backend.submission.service.SubmissionService;
 import java.util.UUID;
 
@@ -61,6 +62,10 @@ public class SubmissionPageController {
                           @RequestParam(required = false) UUID speciesId, RedirectAttributes redirect) {
         try {
             service.approve(principal.getId(), id, speciesId);
+        } catch (DuplicateApprovalException exception) {
+            // E406: đóng góp vẫn chờ duyệt. Điền sẵn lý do vào ô Từ chối, admin tự bấm nếu đồng ý.
+            redirect.addFlashAttribute("reasonDraft", DuplicateApprovalException.SUGGESTED_REASON);
+            return backToDetail(id, exception, redirect);
         } catch (ResponseStatusException exception) {
             return backToDetail(id, exception, redirect);
         }
