@@ -1,4 +1,4 @@
-package org.vnwildlife.backend.user;
+package org.vnwildlife.backend.whitebox.user;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

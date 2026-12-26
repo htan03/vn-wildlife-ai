@@ -1,4 +1,4 @@
-package org.vnwildlife.backend.submission;
+package org.vnwildlife.backend.integration.submission;
 
 import jakarta.servlet.Filter;
 import org.junit.jupiter.api.*;
@@ -18,6 +18,7 @@ import org.springframework.test.web.servlet.*;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import org.vnwildlife.backend.submission.SubmissionStatus;
 import org.vnwildlife.backend.auth.UserPrincipal;
 import org.vnwildlife.backend.auth.service.JwtTokenService;
 import org.vnwildlife.backend.notification.enums.NotificationType;
@@ -25,6 +26,7 @@ import org.vnwildlife.backend.notification.repository.NotificationRepository;
 import org.vnwildlife.backend.species.entity.Species;
 import org.vnwildlife.backend.species.repository.SpeciesRepository;
 import org.vnwildlife.backend.submission.dto.*;
+import org.vnwildlife.backend.submission.entity.Submission;
 import org.vnwildlife.backend.submission.repository.*;
 import org.vnwildlife.backend.submission.service.*;
 import org.vnwildlife.backend.user.entity.User;
@@ -71,7 +73,7 @@ class SubmissionManagementTests {
     @Autowired SubmissionService service;
     @Autowired JwtTokenService tokens;
     @Autowired NotificationRepository notifications;
-    @Autowired DiaryEntryRepository diaryEntries;
+    @MockitoSpyBean DiaryEntryRepository diaryEntries;
     @MockitoSpyBean SubmissionLocationRepository locations;
     @MockitoSpyBean SubmissionImageStorage images;
     private final JsonMapper json = JsonMapper.builder().build();
@@ -269,7 +271,7 @@ class SubmissionManagementTests {
         mvc.perform(post("/admin/submissions/" + first + "/reject").session(adminSession)
                         .header(csrf.getHeaderName(), csrf.getToken()).param("reason", "Ảnh quá mờ để xác nhận"))
                 .andExpect(redirectedUrl("/admin/submissions/" + first))
-                .andExpect(flash().attribute("errorMessage", containsString("quyết định khác")));
+                .andExpect(flash().attribute("errorMessage", containsString("đã được xử lý; vui lòng tải lại")));
         assertEquals(SubmissionStatus.APPROVED, submissions.findById(first).orElseThrow().getStatus());
 
         // E402: loài không tồn tại; E401: lý do quá ngắn (sau khi bỏ khoảng trắng). Chữ đã gõ được giữ lại.
@@ -304,15 +306,15 @@ class SubmissionManagementTests {
         mvc.perform(get("/api/me/notifications").header("Authorization", bearer(owner))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(2)).andExpect(jsonPath("$.unreadCount").value(2))
                 .andExpect(content().string(containsString("Lý do: Ảnh quá mờ để xác nhận")))
-                .andExpect(content().string(containsString("Loài được xác nhận: Loài AI dự đoán.")));
+                .andExpect(content().string(containsString("Quản trị viên xác nhận loài: Loài AI dự đoán.")));
         mvc.perform(get("/admin/submissions/" + first).session(adminSession)).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Loài được xác nhận: Loài AI dự đoán")))
                 .andExpect(content().string(not(containsString("Quyết định kiểm duyệt"))));
     }
 
     // Trang admin lọc theo trạng thái: mỗi tab chỉ hiện đúng trạng thái đó, có thông tin quyết định,
-    // hàng chờ xếp gửi trước lên đầu, status sai -> 400.
-    @Test void filtersAdminListByStatusAndOrdersPendingOldestFirst() throws Exception {
+    // hàng chờ xếp mới gửi lên đầu (REQ-17), status sai -> 400.
+    @Test void filtersAdminListByStatusAndOrdersPendingNewestFirst() throws Exception {
         UUID approved = UUID.fromString(send(metadata(UUID.randomUUID()), imageBytes, ownerSession, 201).get("id").asText());
         UUID rejected = UUID.fromString(send(metadata(UUID.randomUUID()), imageBytes, ownerSession, 201).get("id").asText());
         UUID older = UUID.fromString(send(metadata(UUID.randomUUID()), imageBytes, ownerSession, 201).get("id").asText());
@@ -320,10 +322,10 @@ class SubmissionManagementTests {
         service.approve(admin.getId(), approved, predicted.getId());
         service.reject(admin.getId(), rejected, "Ảnh không rõ đặc điểm");
 
-        // Hàng chờ (mặc định, không truyền status): còn 2, đóng góp gửi trước đứng trước.
+        // Hàng chờ (mặc định, không truyền status): còn 2, đóng góp mới gửi đứng trước.
         var pending = service.getAdminSubmissions(admin.getId(), SubmissionStatus.PENDING_REVIEW,
                 org.springframework.data.domain.PageRequest.of(0, 10));
-        assertEquals(List.of(older, newer), pending.getContent().stream().map(item -> item.submission().id()).toList());
+        assertEquals(List.of(newer, older), pending.getContent().stream().map(item -> item.submission().id()).toList());
         mvc.perform(get("/admin/submissions").session(adminSession)).andExpect(status().isOk())
                 .andExpect(content().string(containsString("2 đóng góp")))
                 .andExpect(content().string(containsString("aria-current=\"page\" class=\"active\">Chờ xem xét")));
@@ -381,6 +383,17 @@ class SubmissionManagementTests {
         assertEquals(4, diaryEntries.count());
         service.reject(admin.getId(), duplicate, DuplicateApprovalException.SUGGESTED_REASON);
         assertEquals(SubmissionStatus.REJECTED, submissions.findById(duplicate).orElseThrow().getStatus());
+    }
+
+    // REQ-18: ghi quyết định, thông báo và nhật ký nằm trong một transaction, lỗi một bước thì hủy tất cả.
+    @Test void diaryFailureRollsBackWholeApproval() throws Exception {
+        UUID id = pendingId(imageBytes, ownerSession);
+        doThrow(new IllegalStateException("lỗi lưu nhật ký")).when(diaryEntries).save(any());
+        assertThrows(IllegalStateException.class, () -> service.approve(admin.getId(), id, predicted.getId()));
+
+        Submission submission = submissions.findById(id).orElseThrow();
+        assertEquals(SubmissionStatus.PENDING_REVIEW, submission.getStatus());
+        assertEquals(0, notifications.count()); assertEquals(0, diaryEntries.count());
     }
 
     // REQ-19: hai admin duyệt hai đóng góp trùng nhau CÙNG LÚC -> đúng một bản được duyệt.

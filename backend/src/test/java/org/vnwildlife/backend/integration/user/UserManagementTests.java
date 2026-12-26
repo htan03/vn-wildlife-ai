@@ -1,4 +1,4 @@
-package org.vnwildlife.backend.user;
+package org.vnwildlife.backend.integration.user;
 
 import jakarta.servlet.Filter;
 import org.junit.jupiter.api.BeforeEach;

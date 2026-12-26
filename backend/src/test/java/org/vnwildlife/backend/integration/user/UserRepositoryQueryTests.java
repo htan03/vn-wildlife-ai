@@ -1,4 +1,4 @@
-package org.vnwildlife.backend.user;
+package org.vnwildlife.backend.integration.user;
 
 import org.hibernate.boot.MetadataSources;
 import org.hibernate.boot.registry.StandardServiceRegistryBuilder;

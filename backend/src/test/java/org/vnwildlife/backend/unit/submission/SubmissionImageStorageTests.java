@@ -1,4 +1,4 @@
-package org.vnwildlife.backend.submission;
+package org.vnwildlife.backend.unit.submission;
 
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;

@@ -1,4 +1,4 @@
-package org.vnwildlife.backend.species;
+package org.vnwildlife.backend.integration.species;
 
 import jakarta.servlet.Filter;
 import org.junit.jupiter.api.*;
@@ -25,6 +25,8 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import org.vnwildlife.backend.auth.UserPrincipal;
 import org.vnwildlife.backend.species.entity.Species;
+import org.vnwildlife.backend.species.controller.SpeciesExceptionHandler;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.vnwildlife.backend.species.repository.SpeciesRepository;
 import org.vnwildlife.backend.user.entity.User;
 import org.vnwildlife.backend.user.enums.*;
@@ -686,6 +688,20 @@ class SpeciesManagementTests {
         mvc.perform(withCsrf(post("/admin/species/" + UUID.randomUUID() + "/edit").param("displayName", "Không tồn tại"), adminSession))
                 .andExpect(status().isNotFound());
         assertEquals(0, repository.count());
+    }
+
+    // E510: database chặn hai loài trùng mã lớp mô hình, bộ xử lý lỗi đổi thành thông báo 409.
+    @Test
+    void duplicateModelClassCodeReturnsConflict() {
+        Species first = new Species("Loài thứ nhất"), second = new Species("Loài thứ hai");
+        ReflectionTestUtils.setField(first, "modelClassCode", "Te_Te_Java");
+        ReflectionTestUtils.setField(second, "modelClassCode", "Te_Te_Java");
+        repository.saveAndFlush(first);
+
+        var error = assertThrows(DataIntegrityViolationException.class, () -> repository.saveAndFlush(second));
+        var problem = new SpeciesExceptionHandler().handleConflict(error);
+        assertEquals(409, problem.getStatus());
+        assertEquals("Dữ liệu xung đột; mã lớp mô hình phải duy nhất", problem.getDetail());
     }
 
     private void seed() throws Exception {

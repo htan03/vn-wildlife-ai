@@ -1,4 +1,4 @@
-package org.vnwildlife.backend.user;
+package org.vnwildlife.backend.integration.user;
 
 import jakarta.servlet.Filter;
 import jakarta.servlet.http.Part;
@@ -40,6 +40,7 @@ import java.io.ByteArrayOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collection;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.containsString;
@@ -254,7 +255,10 @@ class UserAvatarTests {
     @Test
     void explainsWhenServerRejectsOversizedUpload() throws Exception {
         String ownerToken = bearer(owner);
-        for (String path : new String[]{"/api/me/avatar", "/api/submissions"}) {
+        // Mỗi API có câu thông báo riêng theo SRS, Phụ lục A.1.
+        var expected = Map.of("/api/me/avatar", "Ảnh tối đa 5 MB, kể cả sau xử lý metadata", // E113
+                "/api/submissions", "Ảnh tối đa 5 MB, toàn bộ request tối đa 6 MB");           // E306
+        for (String path : expected.keySet()) {
             mvc.perform(servletContext -> {
                         var request = new MockHttpServletRequest(servletContext,
                                 path.endsWith("avatar") ? "PUT" : "POST", path) {
@@ -268,7 +272,7 @@ class UserAvatarTests {
                         return request;
                     })
                     .andExpect(status().isPayloadTooLarge())
-                    .andExpect(jsonPath("$.detail").value(containsString("Ảnh tối đa 5 MB")));
+                    .andExpect(jsonPath("$.detail").value(expected.get(path)));
         }
     }
 

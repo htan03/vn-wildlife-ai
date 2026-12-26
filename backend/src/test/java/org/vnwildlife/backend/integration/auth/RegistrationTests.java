@@ -1,4 +1,4 @@
-package org.vnwildlife.backend.auth;
+package org.vnwildlife.backend.integration.auth;
 
 import jakarta.servlet.Filter;
 import org.junit.jupiter.api.BeforeEach;
@@ -51,7 +51,7 @@ class RegistrationTests {
         assertTrue(encoder.matches("Test-pass123", stored.getPasswordHash()));
         mvc.perform(post("/api/auth/register").header("Origin", WEB_ORIGIN).contentType(MediaType.APPLICATION_JSON)
                         .content(account.replace("Mai@example.org", "MAI@example.org")))
-                .andExpect(status().isConflict())
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.detail").value("Email đã được sử dụng"))
                 .andExpect(header().string("Access-Control-Allow-Origin", WEB_ORIGIN));
         mvc.perform(get("/api/me").header("Origin", WEB_ORIGIN)).andExpect(status().isUnauthorized())
                 .andExpect(header().string("Access-Control-Allow-Origin", WEB_ORIGIN));
@@ -117,6 +117,13 @@ class RegistrationTests {
             mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(input))
                     .andExpect(status().isBadRequest());
         }
+        // E107: phản hồi nêu ô bị sai. E108: phản hồi cho biết có trường không được phép.
+        mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content(valid.replace("Test-pass123", "short")))
+                .andExpect(jsonPath("$.errors[0]").value(org.hamcrest.Matchers.startsWith("password")));
+        mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content(valid.replace("}", ",\"role\":\"ADMIN\"}")))
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("trường không được phép")));
         assertFalse(users.existsByEmailIgnoreCase("other@example.org"));
     }
 }

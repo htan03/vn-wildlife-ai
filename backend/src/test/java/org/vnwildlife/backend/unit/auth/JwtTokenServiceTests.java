@@ -1,4 +1,4 @@
-package org.vnwildlife.backend.auth;
+package org.vnwildlife.backend.unit.auth;
 
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;

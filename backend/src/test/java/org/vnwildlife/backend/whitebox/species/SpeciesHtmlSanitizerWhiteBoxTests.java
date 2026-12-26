@@ -1,4 +1,4 @@
-package org.vnwildlife.backend.species;
+package org.vnwildlife.backend.whitebox.species;
 
 import org.junit.jupiter.api.Test;
 import org.vnwildlife.backend.species.service.SpeciesHtmlSanitizer;

@@ -1,4 +1,4 @@
-package org.vnwildlife.backend.auth;
+package org.vnwildlife.backend.whitebox.auth;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

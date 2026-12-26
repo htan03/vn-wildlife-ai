@@ -1,4 +1,4 @@
-package org.vnwildlife.backend.submission;
+package org.vnwildlife.backend.whitebox.submission;
 
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
@@ -12,6 +12,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.web.server.ResponseStatusException;
+import org.vnwildlife.backend.submission.SubmissionStatus;
 import org.vnwildlife.backend.diary.service.DiaryService;
 import org.vnwildlife.backend.notification.service.NotificationService;
 import org.vnwildlife.backend.species.entity.Species;
