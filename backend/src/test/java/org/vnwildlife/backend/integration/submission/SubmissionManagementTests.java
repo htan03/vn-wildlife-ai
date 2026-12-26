@@ -506,9 +506,11 @@ class SubmissionManagementTests {
         mvc.perform(get("/api/map/regions/107:1066").header("Authorization", bearer(owner))
                         .param("speciesId", threatened.getId().toString()).param("mine", "true"))
                 .andExpect(status().isNotFound());
-        mvc.perform(get("/api/map/density").header("Authorization", bearer(owner)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.cellSize").value(0.1))
-                .andExpect(jsonPath("$.cells[0].count").isNumber());
+        // Loài ẩn, loài chỉ quản trị viên xem và loài nguy cấp cùng ô 107:1066 không được đếm.
+        long densityAll = densityAt(10.75, 106.65);
+        inactive.changeActive(true);
+        species.saveAndFlush(inactive);
+        assertEquals(densityAll + 1, densityAt(10.75, 106.65)); // hiện lại loài thì ghi nhận được tính lại
     }
 
     @Test
@@ -531,6 +533,18 @@ class SubmissionManagementTests {
     private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder mapWindow(String url) {
         return get(url).param("south", "10.74").param("north", "10.76")
                 .param("west", "106.64").param("east", "106.69");
+    }
+
+    private long densityAt(double latitude, double longitude) throws Exception {
+        var body = json.readTree(mvc.perform(get("/api/map/density").header("Authorization", bearer(owner)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.cellSize").value(0.1))
+                .andReturn().getResponse().getContentAsString());
+        for (var cell : body.get("cells")) {
+            if (cell.get("latitude").asDouble() == latitude && cell.get("longitude").asDouble() == longitude) {
+                return cell.get("count").asLong();
+            }
+        }
+        return 0;
     }
 
     private Species mapSpecies(String name, String visibility, String conservation, boolean active) {

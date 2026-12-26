@@ -65,6 +65,14 @@ class MapDensityWhiteBoxTests {
     }
 
     @Test
+    void filter_hiddenSpecies_removed() {
+        // WB-16-07: loài đã ẩn bị bỏ, giống API vùng bản đồ.
+        SubmissionLocation hidden = location(10.762, 106.66, false);
+        hidden.getSubmission().getConfirmedSpecies().changeActive(false);
+        assertCells(Set.of(), hidden);
+    }
+
+    @Test
     void negative_roundsDown() {
         // WB-16-06: tọa độ âm phải làm tròn XUỐNG. Nếu chỉ cắt phần thập phân thì -0,05 rơi nhầm vào ô 0,05.
         assertCells(Set.of(new Cell(-0.05, -0.05, 1)), location(-0.05, -0.05, false));
