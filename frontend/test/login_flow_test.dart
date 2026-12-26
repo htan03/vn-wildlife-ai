@@ -43,6 +43,7 @@ void main() {
     var duplicate = true;
     await tester.pumpWidget(
       VnWildlifeApp(
+        offline: () async => false,
         client: MockClient((request) async {
           paths.add(request.url.path);
           if (request.url.path == '/api/auth/register') {
@@ -59,6 +60,9 @@ void main() {
           }
           if (request.url.path == '/api/auth/login') return loginResponse();
           expect(request.headers['Authorization'], 'Bearer $token');
+          if (request.url.path == '/api/me/notifications/unread-count') {
+            return jsonResponse({'unreadCount': 0});
+          }
           return jsonResponse({
             'displayName': 'Mai',
             'email': 'user@example.com',
@@ -110,6 +114,7 @@ void main() {
       '/api/auth/register',
       '/api/auth/login',
       '/api/me',
+      '/api/me/notifications/unread-count',
     ]);
   });
 
@@ -131,6 +136,9 @@ void main() {
         }
         expect(request.method, 'GET');
         expect(request.headers['Authorization'], 'Bearer $token');
+        if (request.url.path == '/api/me/notifications/unread-count') {
+          return jsonResponse({'unreadCount': 0});
+        }
         if (request.url.path == '/api/me') {
           return jsonResponse({
             'displayName': 'Mai Nguyễn',
@@ -145,13 +153,16 @@ void main() {
           200,
         );
       });
-      await tester.pumpWidget(VnWildlifeApp(client: client));
+      await tester.pumpWidget(
+        VnWildlifeApp(client: client, offline: () async => false),
+      );
       expect(find.byType(HomeScreen), findsNothing);
       await submit(tester);
       expect(paths, [
         '/api/auth/login',
         '/api/me',
         if (hasAvatar) '/api/me/avatar',
+        '/api/me/notifications/unread-count',
       ]);
       expect(find.text('Chào Mai Nguyễn!'), findsOneWidget);
       await tester.tap(find.byTooltip('Mở hồ sơ cá nhân'));
@@ -202,7 +213,7 @@ void main() {
     expect(calls, 1);
     pending.complete(http.Response('', 401));
     await tester.pumpAndSettle();
-    expect(find.textContaining('tài khoản đã bị khóa'), findsOneWidget);
+    expect(find.text('Email hoặc mật khẩu không hợp lệ.'), findsOneWidget);
     await submit(tester);
     expect(calls, 2);
     expect(find.textContaining('Không kết nối được'), findsOneWidget);
@@ -240,9 +251,21 @@ void main() {
     (tester) async {
       await tester.pumpWidget(
         VnWildlifeApp(
+          offline: () async => false,
           client: MockClient((request) async {
             if (request.url.path == '/api/auth/login') {
               return loginResponse(seconds: 60);
+            }
+            if (request.url.path == '/api/me/notifications/unread-count') {
+              return jsonResponse({'unreadCount': 0});
+            }
+            if (request.url.path == '/api/me/notifications') {
+              return jsonResponse({
+                'content': [],
+                'number': 0,
+                'totalPages': 0,
+                'unreadCount': 0,
+              });
             }
             if (request.url.path == '/api/me') {
               return jsonResponse({
@@ -264,12 +287,12 @@ void main() {
         ),
         findsOneWidget,
       );
-      await tester.tap(find.byTooltip('Kết quả kiểm duyệt, 2 chưa đọc'));
+      await tester.tap(find.byTooltip('Kết quả kiểm duyệt, 0 chưa đọc'));
       await tester.pumpAndSettle();
-      expect(find.text('Kết quả kiểm duyệt'), findsOneWidget);
+      expect(find.text('Thông báo'), findsOneWidget);
       await tester.pump(const Duration(seconds: 61));
       await tester.pumpAndSettle();
-      expect(find.text('Kết quả kiểm duyệt'), findsNothing);
+      expect(find.text('Thông báo'), findsNothing);
       expect(find.byType(HomeScreen), findsNothing);
       expect(
         find.textContaining('Phiên đăng nhập đã kết thúc'),
@@ -277,4 +300,30 @@ void main() {
       );
     },
   );
+
+  testWidgets('JWT hết hạn ngoại tuyến vẫn giữ màn hình ghi nhận', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      VnWildlifeApp(
+        offline: () async => true,
+        client: MockClient((request) async {
+          if (request.url.path == '/api/auth/login') {
+            return loginResponse(seconds: 60);
+          }
+          expect(request.url.path, '/api/me');
+          return jsonResponse({
+            'id': 'owner-1',
+            'displayName': 'An',
+            'email': 'user@example.com',
+          });
+        }),
+      ),
+    );
+    await submit(tester);
+    await tester.pump(const Duration(seconds: 61));
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(find.byTooltip('Chụp ảnh ghi nhận'), findsOneWidget);
+  });
 }

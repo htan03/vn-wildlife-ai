@@ -1,13 +1,23 @@
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import '../../app/theme/app_theme.dart';
 import '../auth/auth_provider.dart';
+import '../diary/diary_detail_screen.dart';
+import '../diary/diary_repository.dart';
+import '../diary/diary_screen.dart';
+import '../field_map/density_map_repository.dart';
+import '../field_map/density_map_screen.dart';
+import '../notifications/notification_repository.dart';
+import '../notifications/notifications_screen.dart';
 import '../profile/widgets/profile_avatar.dart';
+import '../submissions/submission_repository.dart';
+import '../submissions/submissions_screen.dart';
 import '../wiki/wiki_repository.dart';
 import '../wiki/wiki_screen.dart';
 import 'home_styles.dart';
@@ -23,6 +33,7 @@ import '../recognition/wildlife_output_decoder.dart';
 import '../recognition/detection_nms.dart';
 
 import '../recognition/detection_candidate.dart';
+import '../recognition/capture_location.dart';
 import '../recognition/prepared_image.dart';
 import '../recognition/recognition_result_screen.dart';
 
@@ -30,44 +41,87 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:image_picker/image_picker.dart';
 
 const _forest = AppColors.forest;
-const _surface = AppColors.surface;
+
+PreparedImage _prepareCameraImage(Uint8List bytes) =>
+    ImagePreprocessor().prepare(bytes);
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
     required this.onEditProfile,
     required this.wiki,
+    required this.submissions,
+    required this.diary,
+    required this.densityMap,
+    required this.notifications,
     required this.onLogout,
   });
 
   final VoidCallback onLogout;
   final VoidCallback onEditProfile;
   final WikiRepository wiki;
+  final SubmissionRepository submissions;
+  final DiaryRepository diary;
+  final DensityMapRepository densityMap;
+  final NotificationRepository notifications;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   int _tab = 0;
   bool _isOpeningCamera = false;
   final ImagePicker _imagePicker = ImagePicker();
   bool _isRecognizing = false;
 
-  // Hai kết quả mẫu để thử luồng kiểm duyệt trước khi kết nối API.
-  final _results = const [
-    (
-      id: 1,
-      title: 'Hạc cổ trắng · Đã duyệt',
-      detail: 'Loài được xác nhận: Hạc cổ trắng.',
-    ),
-    (
-      id: 2,
-      title: 'Đóng góp bị từ chối',
-      detail: 'Lý do: Ảnh quá mờ để xác định loài.',
-    ),
-  ];
-  final _readResultIds = <int>{};
+  int _unreadCount = 0;
+  int _countRequest = 0;
+  bool _notificationsOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_loadUnreadCount());
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !_notificationsOpen) {
+      unawaited(_loadUnreadCount());
+    }
+  }
+
+  Future<void> _loadUnreadCount() async {
+    final auth = context.read<AuthProvider>();
+    final session = await auth.ensureFreshSession();
+    if (!mounted) return;
+    if (session == null) return;
+    final request = ++_countRequest;
+    try {
+      final count = await widget.notifications.unreadCount(session);
+      if (mounted &&
+          request == _countRequest &&
+          auth.ownsToken(session.accessToken)) {
+        setState(() => _unreadCount = count);
+      }
+    } on NotificationRequestException catch (error) {
+      if (mounted && error.status == 401) {
+        auth.requireSignIn(session.accessToken);
+      }
+    } catch (_) {
+      // Giữ số chưa đọc gần nhất khi mất kết nối hoặc phản hồi không hợp lệ.
+    }
+  }
 
   Widget _profileAvatar({double radius = 17}) {
     return Selector<AuthProvider, MemoryImage?>(
@@ -82,9 +136,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _reviewBell() {
-    final count = _results
-        .where((result) => !_readResultIds.contains(result.id))
-        .length;
+    final count = _unreadCount;
     return IconButton(
       tooltip: 'Kết quả kiểm duyệt, $count chưa đọc',
       onPressed: _openReviewResults,
@@ -97,61 +149,36 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _openReviewResults() async {
-    final resultId = await showModalBottomSheet<int>(
-      context: context,
-      backgroundColor: _surface,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            const ListTile(title: Text('Kết quả kiểm duyệt')),
-            for (final result in _results)
-              ListTile(
-                title: Text(result.title),
-                trailing: _readResultIds.contains(result.id)
-                    ? null
-                    : const Text('Mới'),
-                onTap: () => Navigator.pop(sheetContext, result.id),
-              ),
-          ],
-        ),
-      ),
-    );
-
-    if (!mounted || resultId == null) return;
-    final result = _results.firstWhere((result) => result.id == resultId);
-    _showDetails(result.title, result.detail);
-    setState(() => _readResultIds.add(result.id));
-  }
-
-  void _showDetails(String title, String text) {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: _surface,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(title, style: HomeStyles.heading),
-              const SizedBox(height: 12),
-              Text(text, style: HomeStyles.body),
-              const SizedBox(height: 20),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: () => Navigator.pop(sheetContext),
-                  child: const Text('Đóng'),
-                ),
-              ),
-            ],
+    if (_notificationsOpen) return;
+    _notificationsOpen = true;
+    // Ưu tiên số từ danh sách hoặc xác nhận đọc nếu request cũ còn đang chạy.
+    _countRequest++;
+    try {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => NotificationsScreen(
+            repository: widget.notifications,
+            diary: widget.diary,
+            submissions: widget.submissions,
+            wiki: widget.wiki,
+            onUnreadCount: (count) {
+              if (!mounted) return;
+              _countRequest++;
+              setState(() => _unreadCount = count);
+            },
           ),
         ),
+      );
+    } finally {
+      _notificationsOpen = false;
+    }
+  }
+
+  void _openDensityMap() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) =>
+            DensityMapScreen(repository: widget.densityMap, wiki: widget.wiki),
       ),
     );
   }
@@ -175,6 +202,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _openCamera() async {
     // Chặn nhiều lần nhấn
     if (_isOpeningCamera) return;
+    final owner = context.read<AuthProvider>().session?.userId;
     _isOpeningCamera = true;
     try {
       final cameraStatus = await Permission.camera.request();
@@ -205,14 +233,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
       debugPrint('Quyền truy cập camera: $cameraStatus');
       debugPrint('Quyền truy cập vị trí: $locationStatus');
-      // await _recognizeSample();
+      final openedAt = DateTime.now();
       final XFile? photo = await _imagePicker.pickImage(
         source: ImageSource.camera,
         preferredCameraDevice: CameraDevice.rear,
-        maxWidth: 2048,
-        maxHeight: 2048,
-        // mức nén
-        imageQuality: 90,
       );
 
       if (!mounted) return;
@@ -224,6 +248,11 @@ class _HomeScreenState extends State<HomeScreen> {
         return;
       }
 
+      final receivedAt = DateTime.now();
+      final location = locationStatus.isGranted
+          ? CaptureLocation.read()
+          : Future<Map<String, Object?>?>.value();
+
       // Hiện trạng thái xử lý sau khi người dùng xác nhận ảnh
       setState(() {
         _isRecognizing = true;
@@ -234,9 +263,23 @@ class _HomeScreenState extends State<HomeScreen> {
 
       if (!mounted) return;
       final Uint8List imageBytes = await photo.readAsBytes();
+      var capturedAt = receivedAt;
+      try {
+        final modifiedAt = await photo.lastModified();
+        if (!modifiedAt.isBefore(openedAt) && !modifiedAt.isAfter(receivedAt)) {
+          capturedAt = modifiedAt;
+        }
+      } catch (_) {
+        // Dùng lúc camera trả ảnh nếu tệp không cung cấp thời gian ghi.
+      }
 
       if (!mounted) return;
-      await _recognizeImage(imageBytes);
+      await _recognizeImage(
+        imageBytes,
+        owner: owner,
+        capturedAt: capturedAt,
+        location: location,
+      );
     } catch (error, stackTrace) {
       debugPrint('Không thể mở camera hoặc đọc ảnh chụp: $error');
       debugPrintStack(stackTrace: stackTrace);
@@ -256,7 +299,12 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _recognizeImage(Uint8List imageBytes) async {
+  Future<void> _recognizeImage(
+    Uint8List imageBytes, {
+    required String? owner,
+    required DateTime capturedAt,
+    required Future<Map<String, Object?>?> location,
+  }) async {
     final loader = ModelLoader();
     OrtSession? session;
 
@@ -264,11 +312,11 @@ class _HomeScreenState extends State<HomeScreen> {
     PreparedImage? previewImage;
     var previewDetections = <Candidate>[];
     var previewLabels = <String>[];
+    late final String modelVersion;
 
     try {
       // Tiền xử lý: nhận dữ liệu tensor, ảnh hiển thị và thông tin letterbox
-      final preprocessor = ImagePreprocessor();
-      final prepared = preprocessor.prepare(imageBytes);
+      final prepared = await compute(_prepareCameraImage, imageBytes);
       final inputData = prepared.inputData;
 
       final info = prepared.letterbox;
@@ -288,6 +336,10 @@ class _HomeScreenState extends State<HomeScreen> {
       );
 
       final labels = List<String>.from(jsonDecode(labelsText) as List);
+      final modelInfo = jsonDecode(
+        await rootBundle.loadString('assets/models/model_info.json'),
+      ) as Map;
+      modelVersion = modelInfo['modelVersion'] as String;
 
       if (labels.length != OutputDecoder.classCount) {
         throw const FormatException('Số lượng nhãn không khớp với mô hình');
@@ -349,6 +401,11 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (error, stackTrace) {
       debugPrint('Không thể nhận diện động vật: $error');
       debugPrintStack(stackTrace: stackTrace);
+      if (mounted) {
+        _showPermissionMessage(
+          'Không thể xử lý ảnh nhận diện. Vui lòng thử lại.',
+        );
+      }
       return;
     } finally {
       await session?.close();
@@ -356,6 +413,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     //Chỉ điều hướng sau khi tensor và session đã được giải phóng.
     final image = previewImage;
+    final captureLocation = await location;
 
     if (!mounted) {
       return;
@@ -371,6 +429,47 @@ class _HomeScreenState extends State<HomeScreen> {
           image: image,
           detections: previewDetections,
           labels: previewLabels,
+          owner: owner,
+          capturedAt: capturedAt,
+          modelVersion: modelVersion,
+          location: captureLocation,
+          submissions: widget.submissions,
+          wiki: widget.wiki,
+        ),
+      ),
+    );
+  }
+
+  void _openSubmissions() {
+    final owner = context.read<AuthProvider>().session?.userId;
+    if (owner == null) {
+      _showPermissionMessage(
+        'Chưa xác định được tài khoản. Vui lòng đăng nhập lại.',
+      );
+      return;
+    }
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => SubmissionsScreen(
+          repository: widget.submissions,
+          wiki: widget.wiki,
+          owner: owner,
+        ),
+      ),
+    );
+  }
+
+  void _openDiaryEntry(DiaryEntry entry) {
+    final owner = context.read<AuthProvider>().session?.userId;
+    if (owner == null) return;
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => DiaryDetailScreen(
+          owner: owner,
+          entry: entry,
+          repository: widget.diary,
+          wiki: widget.wiki,
+          submissions: widget.submissions,
         ),
       ),
     );
@@ -420,16 +519,22 @@ class _HomeScreenState extends State<HomeScreen> {
                 Expanded(
                   child: AnimatedSwitcher(
                     duration: const Duration(milliseconds: 180),
-                    child: _tab == 1
-                        ? WikiScreen(
-                            key: const ValueKey('wiki'),
-                            repository: widget.wiki,
-                          )
-                        : ListView(
-                            key: ValueKey(_tab),
-                            padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
-                            children: _pageContent(),
-                          ),
+                    child: switch (_tab) {
+                      1 => WikiScreen(
+                        key: const ValueKey('wiki'),
+                        repository: widget.wiki,
+                      ),
+                      2 => DiaryScreen(
+                        key: const ValueKey('diary'),
+                        repository: widget.diary,
+                        onOpenEntry: _openDiaryEntry,
+                      ),
+                      _ => ListView(
+                        key: ValueKey(_tab),
+                        padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
+                        children: _pageContent(),
+                      ),
+                    },
                   ),
                 ),
               ],
@@ -452,7 +557,10 @@ class _HomeScreenState extends State<HomeScreen> {
           page,
 
           if (_isRecognizing) ...[
-            const ModalBarrier(dismissible: false, color: Color(0x66000000)), // làm tối nền
+            const ModalBarrier(
+              dismissible: false,
+              color: Color(0x66000000),
+            ), // làm tối nền
             Center(
               child: Material(
                 color: AppColors.paper,
@@ -487,45 +595,58 @@ class _HomeScreenState extends State<HomeScreen> {
       (AuthProvider auth) => auth.session?.displayName.trim() ?? '',
     );
     switch (_tab) {
-      case 2:
-        return [
-          const Text('Nhật ký của tôi', style: HomeStyles.heading),
-          const SizedBox(height: 6),
-          const Text('Các quan sát đã được xác nhận.', style: HomeStyles.body),
-          const SizedBox(height: 16),
-          ObservationTiles(onShowDetails: _showDetails),
-        ];
       case 3:
         return [
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: _profileAvatar(radius: 25),
-            title: Text(
-              name.isEmpty ? 'Cá nhân' : name,
-              style: HomeStyles.heading,
+          Tooltip(
+            message: 'Chỉnh sửa hồ sơ',
+            child: Material(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(14),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: widget.onEditProfile,
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _profileAvatar(radius: 25),
+                      const SizedBox(height: 12),
+                      Text(
+                        name.isEmpty ? 'Cá nhân' : name,
+                        style: HomeStyles.heading,
+                      ),
+                      const SizedBox(height: 8),
+                      const Wrap(
+                        spacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.edit_outlined,
+                            size: 18,
+                            color: AppColors.leaf,
+                          ),
+                          Text(
+                            'Chỉnh sửa hồ sơ',
+                            style: TextStyle(color: AppColors.leaf),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
-            subtitle: const Text('Hồ sơ cá nhân'),
-            trailing: IconButton(
-              tooltip: 'Chỉnh sửa hồ sơ',
-              icon: const Icon(Icons.edit_outlined),
-              onPressed: widget.onEditProfile,
-            ),
-            onTap: widget.onEditProfile,
           ),
           const SizedBox(height: 16),
           HomeActionTile(
             title: 'Đóng góp của tôi',
-            subtitle: 'Theo dõi ảnh đã gửi và kết quả xét duyệt',
+            subtitle: 'Xem ảnh, trạng thái và lý do từ chối',
             icon: Icons.outbox_outlined,
-            onTap: () => _showDetails(
-              'Đóng góp của tôi',
-              'Một đóng góp có thể đang chờ duyệt, đã được duyệt '
-                  'hoặc bị từ chối. Chỉ ghi nhận đã duyệt mới xuất hiện '
-                  'trong nhật ký.',
-            ),
+            onTap: _openSubmissions,
           ),
           const SizedBox(height: 16),
-          OutlinedButton.icon(
+          TextButton.icon(
             onPressed: widget.onLogout,
             icon: const Icon(Icons.logout),
             label: const Text('Đăng xuất'),
@@ -535,8 +656,12 @@ class _HomeScreenState extends State<HomeScreen> {
         return [
           HomeOverview(
             displayName: name,
-            onShowDetails: _showDetails,
+            onOpenMap: _openDensityMap,
             onSelectTab: _selectTab,
+            recentDiary: DiaryRecent(
+              repository: widget.diary,
+              onOpenEntry: _openDiaryEntry,
+            ),
           ),
         ];
     }

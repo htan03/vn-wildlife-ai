@@ -10,13 +10,15 @@ class HomeOverview extends StatelessWidget {
   const HomeOverview({
     super.key,
     required this.displayName,
-    required this.onShowDetails,
+    required this.onOpenMap,
     required this.onSelectTab,
+    required this.recentDiary,
   });
 
   final String displayName;
-  final void Function(String title, String detail) onShowDetails;
+  final VoidCallback onOpenMap;
   final ValueChanged<int> onSelectTab;
+  final Widget recentDiary;
 
   @override
   Widget build(BuildContext context) {
@@ -34,14 +36,7 @@ class HomeOverview extends StatelessWidget {
         ),
         const SizedBox(height: 22),
 
-        HomeMapCard(
-          onTap: () => onShowDetails(
-            'Bản đồ thực địa',
-            'Bản đồ sẽ hiển thị mật độ các ghi nhận đã được duyệt '
-                'và có vị trí hợp lệ. Vị trí của loài nhạy cảm được ẩn '
-                'trên bản đồ người dùng.',
-          ),
-        ),
+        HomeMapCard(onTap: onOpenMap),
 
         const SizedBox(height: 14),
         HomeActionTile(
@@ -70,7 +65,7 @@ class HomeOverview extends StatelessWidget {
             ),
           ],
         ),
-        ObservationTiles(onShowDetails: onShowDetails),
+        recentDiary,
       ],
     );
   }

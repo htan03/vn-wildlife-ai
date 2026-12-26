@@ -88,6 +88,9 @@ void main() {
       final privateHeaders = <String?>[];
       final client = MockClient((request) async {
         if (request.url.path == '/api/auth/login') return loginResponse();
+        if (request.url.path == '/api/me/notifications/unread-count') {
+          return jsonResponse({'unreadCount': 0});
+        }
         privateHeaders.add(request.headers['Authorization']);
         if (request.method == 'PATCH') {
           expect(request.url.path, '/api/me');
