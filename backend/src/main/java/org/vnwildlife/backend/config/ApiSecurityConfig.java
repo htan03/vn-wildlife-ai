@@ -56,7 +56,7 @@ public class ApiSecurityConfig {
                         }))
                 // Danh sách phân quyền cho phép và không cho phép.
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register").permitAll() // everyone
+                        .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register", "/api/auth/refresh", "/api/auth/logout").permitAll() // everyone
                         .requestMatchers(HttpMethod.GET, "/api/me", "/api/me/avatar", "/api/me/submissions", "/api/me/submissions/**").authenticated() // phải có JWT, chỉ kiểm tra đã đăng nhập chưa
                         .requestMatchers(HttpMethod.PUT, "/api/me/avatar").authenticated()
                         .requestMatchers(HttpMethod.DELETE, "/api/me/avatar").authenticated()
@@ -65,7 +65,8 @@ public class ApiSecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/me/notifications", "/api/me/notifications/**").authenticated()
                         .requestMatchers(HttpMethod.PATCH, "/api/me/notifications/*/read").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/me/diary", "/api/me/diary/**").authenticated()
-                        .requestMatchers(HttpMethod.GET, "/api/map/density").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/map/density", "/api/map/species",
+                                "/api/map/regions", "/api/map/regions/*").authenticated()
                         .anyRequest().denyAll()); // còn lại chặn hết
         return http.build();
     }

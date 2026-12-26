@@ -16,6 +16,17 @@ ALTER TABLE public.users ADD COLUMN IF NOT EXISTS avatar_image_key VARCHAR(80);
 -- Phiên bản token: tăng 1 mỗi lần khóa tài khoản để thu hồi token và phiên cũ (REQ-25).
 ALTER TABLE public.users ADD COLUMN IF NOT EXISTS token_version INTEGER NOT NULL DEFAULT 0;
 
+CREATE TABLE IF NOT EXISTS public.auth_refresh_sessions (
+    id UUID PRIMARY KEY,
+    user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    token_version INTEGER NOT NULL,
+    secret_hash VARCHAR(44) NOT NULL,
+    expires_at TIMESTAMP WITH TIME ZONE NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_refresh_sessions_user_expiry
+    ON public.auth_refresh_sessions (user_id, expires_at);
+
 CREATE TABLE IF NOT EXISTS public.species (
     id UUID PRIMARY KEY,
     model_class_code VARCHAR(100) UNIQUE,
