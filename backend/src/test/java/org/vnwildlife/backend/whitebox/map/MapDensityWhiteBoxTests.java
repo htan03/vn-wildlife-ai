@@ -7,6 +7,8 @@ import org.vnwildlife.backend.map.service.imp.MapServiceImpl;
 import org.vnwildlife.backend.species.entity.Species;
 import org.vnwildlife.backend.species.enums.ConservationStatus;
 import org.vnwildlife.backend.species.enums.LocationVisibility;
+import org.vnwildlife.backend.species.repository.SpeciesRepository;
+import org.vnwildlife.backend.species.service.SpeciesImageStorage;
 import org.vnwildlife.backend.submission.SubmissionStatus;
 import org.vnwildlife.backend.submission.entity.Submission;
 import org.vnwildlife.backend.submission.entity.SubmissionLocation;
@@ -26,7 +28,8 @@ class MapDensityWhiteBoxTests {
     @BeforeEach
     void setUp() {
         locations = mock(SubmissionLocationRepository.class);
-        service = new MapServiceImpl(locations);
+        // getDensity không dùng hai phần phụ thuộc sau, nên chỉ cần mock để tạo được service.
+        service = new MapServiceImpl(locations, mock(SpeciesRepository.class), mock(SpeciesImageStorage.class));
     }
 
     @Test
