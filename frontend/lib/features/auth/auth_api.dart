@@ -13,6 +13,9 @@ class AuthSession {
     required this.displayName,
     required this.email,
     required this.hasAvatar,
+    this.userId,
+    this.refreshToken,
+    this.refreshExpiresAt,
   });
 
   final String accessToken;
@@ -20,16 +23,53 @@ class AuthSession {
   final String displayName;
   final String email;
   final bool hasAvatar;
+  final String? userId;
+  final String? refreshToken;
+  final DateTime? refreshExpiresAt;
+
+  AuthSession withProfile(AuthSession profile) => AuthSession(
+    accessToken: accessToken,
+    expiresAt: expiresAt,
+    refreshToken: refreshToken,
+    refreshExpiresAt: refreshExpiresAt,
+    displayName: profile.displayName,
+    email: profile.email,
+    hasAvatar: profile.hasAvatar,
+    userId: profile.userId ?? userId,
+  );
+
+  Map<String, Object?> toStoredJson() => {
+    'accessToken': accessToken,
+    'expiresAt': expiresAt.toIso8601String(),
+    'refreshToken': refreshToken,
+    'refreshExpiresAt': refreshExpiresAt?.toIso8601String(),
+    'id': userId,
+    'displayName': displayName,
+    'email': email,
+    'avatarUrl': hasAvatar ? '/api/me/avatar' : null,
+  };
+
+  static AuthSession fromStoredJson(Map<String, dynamic> data) =>
+      AuthSession.fromProfile(
+        data['accessToken'] as String,
+        DateTime.parse(data['expiresAt'] as String),
+        data,
+        refreshToken: data['refreshToken'] as String,
+        refreshExpiresAt: DateTime.parse(data['refreshExpiresAt'] as String),
+      );
 
   // Nhận dữ liệu từ API -> lọc -> gọi lại constructor
   factory AuthSession.fromProfile(
     String token,
     DateTime expiresAt,
-    Map<String, dynamic> profile,
-  ) {
+    Map<String, dynamic> profile, {
+    String? refreshToken,
+    DateTime? refreshExpiresAt,
+  }) {
     final name = profile['displayName'];
     final email = profile['email'];
     final avatarUrl = profile['avatarUrl'];
+    final id = profile['id'];
     if (name is! String ||
         email is! String ||
         (avatarUrl != null && avatarUrl != '/api/me/avatar')) {
@@ -37,10 +77,13 @@ class AuthSession {
     }
     return AuthSession(
       accessToken: token,
+      refreshToken: refreshToken,
+      refreshExpiresAt: refreshExpiresAt,
       expiresAt: expiresAt,
       displayName: name,
       email: email,
       hasAvatar: avatarUrl != null,
+      userId: id is String && id.isNotEmpty ? id : null,
     );
   }
 }
@@ -66,15 +109,53 @@ class AuthApi {
       'email': email.trim(),
       'password': password,
     });
-    if (response.statusCode == 401 || response.statusCode == 403) {
+    if (response.statusCode == 401) {
+      throw const AuthException('Email hoặc mật khẩu không hợp lệ.');
+    }
+    if (response.statusCode == 403) {
       throw const AuthException(
-        'Email hoặc mật khẩu sai, hoặc tài khoản đã bị khóa.',
+        'Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.',
       );
     }
     if (response.statusCode == 400) {
       throw const AuthException('Thông tin đăng nhập chưa hợp lệ.');
     }
-    final tokenData = _jsonObject(response);
+    final data = _jsonObject(response);
+    final token = _readAccessToken(data);
+    final profile = _jsonObject(await _getPrivate('/api/me', token));
+    return _readSession(data, token, profile);
+  }
+
+  Future<AuthSession> refresh(AuthSession session) async {
+    final response = await _post('/api/auth/refresh', {
+      'refreshToken': session.refreshToken!,
+    });
+    if (response.statusCode == 401 || response.statusCode == 403) {
+      throw const AuthException(
+        'Phiên làm mới đã kết thúc.',
+        sessionEnded: true,
+      );
+    }
+    final data = _jsonObject(response);
+    final profile = data['user'];
+    if (profile is! Map<String, dynamic> || profile['id'] != session.userId) {
+      throw const AuthException(
+        'Máy chủ trả về hồ sơ khác với phiên hiện tại.',
+        sessionEnded: true,
+      );
+    }
+    final refreshed = _readSession(data, _readAccessToken(data), profile);
+    if (refreshed.refreshToken == null || refreshed.refreshExpiresAt == null) {
+      throw const AuthException('Phản hồi thiếu thông tin làm mới phiên.');
+    }
+    return refreshed;
+  }
+
+  Future<void> revoke(String refreshToken) async {
+    await _post('/api/auth/logout', {'refreshToken': refreshToken});
+  }
+
+  String _readAccessToken(Map<String, dynamic> tokenData) {
     final token = tokenData['accessToken'];
     final lifetime = tokenData['expiresIn'];
     if (token is! String ||
@@ -84,10 +165,43 @@ class AuthApi {
         lifetime <= 0) {
       throw const AuthException('Máy chủ trả về thông tin phiên không hợp lệ.');
     }
-    final expiresAt = DateTime.now().add(Duration(seconds: lifetime));
+    return token;
+  }
 
-    final profile = _jsonObject(await _getPrivate('/api/me', token));
-    return AuthSession.fromProfile(token, expiresAt, profile);
+  AuthSession _readSession(
+    Map<String, dynamic> data,
+    String token,
+    Map<String, dynamic> profile,
+  ) {
+    final now = DateTime.now();
+    // Dùng thời lượng máy chủ trả về để tránh sai lệch đồng hồ thiết bị.
+    final expiresAt = now.add(Duration(seconds: data['expiresIn'] as int));
+    final refresh = data['refreshToken'];
+    final refreshExpiry = data['refreshExpiresAt'];
+    if ((refresh == null) != (refreshExpiry == null) ||
+        (refresh != null &&
+            (refresh is! String ||
+                refresh.isEmpty ||
+                refreshExpiry is! String))) {
+      throw const AuthException(
+        'Máy chủ trả về thông tin làm mới phiên không hợp lệ.',
+      );
+    }
+    final refreshExpiresAt = refreshExpiry is String
+        ? DateTime.tryParse(refreshExpiry)
+        : null;
+    if (refresh != null && refreshExpiresAt == null) {
+      throw const AuthException(
+        'Máy chủ trả về hạn làm mới phiên không hợp lệ.',
+      );
+    }
+    return AuthSession.fromProfile(
+      token,
+      expiresAt,
+      profile,
+      refreshToken: refresh as String?,
+      refreshExpiresAt: refreshExpiresAt,
+    );
   }
 
   Future<http.Response> _post(String path, Map<String, String> fields) {
@@ -209,7 +323,7 @@ class AuthApi {
       );
     }
     try {
-      // jsonDecode chuyển Json thành 
+      // jsonDecode chuyển Json thành
       final value = jsonDecode(utf8.decode(response.bodyBytes));
       //  Type Promotion: Tự động thăng cấp kiểu dữ liệu
       if (value is Map<String, dynamic>) return value;
