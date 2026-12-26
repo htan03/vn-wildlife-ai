@@ -17,6 +17,7 @@ public record SubmissionResponse(
         SubmissionStatus status,
         Instant capturedAt,
         Instant submittedAt,
-        String imageUrl
+        String imageUrl,
+        String rejectionReason
 ) {
 }
