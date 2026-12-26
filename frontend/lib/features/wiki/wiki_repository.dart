@@ -6,19 +6,23 @@ import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:http/http.dart' as http;
 
 import '../../app/api_server.dart';
+import '../../app/network_status.dart';
 import 'wiki_article.dart';
 
 class WikiRepository extends ChangeNotifier {
   WikiRepository(
     this._client, {
     Uri? server,
+    Future<bool> Function()? offline,
     // Box<String> tương tự Map<String, String>, ghi cache
     Future<Box<String>> Function()? openCache,
   }) : _server = server ?? apiServerAddress(), // sau dấu ":" danh sách khởi tạo
+       _offline = offline ?? isNetworkUnavailable,
        _openCache = openCache ?? _openWikiBox;
   // Khởi tạo _client để tái sử dụng kết nối
   final http.Client _client;
   final Uri _server;
+  final Future<bool> Function() _offline;
   final Future<Box<String>> Function() _openCache;
   // Tham chiếu database hive
   Box<String>? _box;
@@ -138,6 +142,47 @@ class WikiRepository extends ChangeNotifier {
     final item = WikiArticle(_json(response), hasDetails: true);
     if (item.id != id) throw const FormatException('Sai ID bài Wiki.');
     return item;
+  }
+
+  Future<WikiArticle?> openFromRecognition(WikiArticle summary) =>
+      _openArticle(summary.id, summary: summary);
+
+  Future<WikiArticle?> openForSubmission(String id) => _openArticle(id);
+
+  Future<WikiArticle?> _openArticle(String id, {WikiArticle? summary}) async {
+    if (!await _offline()) {
+      try {
+        // Trong nhánh thành công, 404 nghĩa là bài đã bị ẩn hoặc không còn.
+        return await _readDetails(id);
+      } on Exception {
+        // Dùng bản đã lưu hoặc thông tin cơ bản của danh mục nhận diện.
+      }
+    }
+    try {
+      await _restore();
+    } catch (_) {
+      // Lỗi cache không làm mất nội dung cơ bản đã có trên preview.
+    }
+    final cached = byId(id);
+    if (summary == null) return cached;
+    return cached != null &&
+            cached.version == summary.version &&
+            cached.hasDetails
+        ? cached
+        : summary;
+  }
+
+  Future<Map<String, WikiArticle>> cachedRecognitionArticles() async {
+    try {
+      await _restore();
+    } catch (_) {
+      // Khi cache không đọc được, vẫn dùng các bài đã có trong bộ nhớ.
+    }
+    return {
+      for (final article in articles)
+        if (article.text('modelClassCode').isNotEmpty)
+          article.text('modelClassCode'): article,
+    };
   }
 
   /* Đồng bộ dữ liệu Wiki theo cơ chế Offline-First & cập nhật từng phần

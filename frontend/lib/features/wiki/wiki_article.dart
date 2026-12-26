@@ -10,9 +10,10 @@ class WikiArticle {
 
   final Map<String, dynamic> fields;
   final bool hasDetails;
-  
-  String text(String key) => fields[key] is String ? (fields[key] as String).trim() : '';
-  
+
+  String text(String key) =>
+      fields[key] is String ? (fields[key] as String).trim() : '';
+
   List<String> items(String key) {
     final value = fields[key];
     return value is List ? value.whereType<String>().toList() : const [];
@@ -21,6 +22,44 @@ class WikiArticle {
   String get id => text('id');
   String get name => text('displayName');
   String get version => text('updatedAt');
+
+  String get conservationLabel =>
+      const {
+        'NE': 'Chưa đánh giá (NE)',
+        'DD': 'Thiếu dữ liệu (DD)',
+        'LC': 'Ít quan tâm (LC)',
+        'NT': 'Sắp bị đe dọa (NT)',
+        'VU': 'Sắp nguy cấp (VU)',
+        'EN': 'Nguy cấp (EN)',
+        'CR': 'Cực kỳ nguy cấp (CR)',
+        'EW': 'Tuyệt chủng ngoài tự nhiên (EW)',
+        'EX': 'Tuyệt chủng (EX)',
+      }[text('conservationStatus')] ??
+      'Chưa có thông tin';
+
+  bool get isThreatened =>
+      const {'VU', 'EN', 'CR'}.contains(text('conservationStatus'));
+
+  List<String> get hazardLabels => items('hazardTags')
+      .map(
+        (tag) =>
+            const {
+              'VENOM': 'Có độc',
+              'BITE': 'Cắn',
+              'SCRATCH': 'Cào',
+              'DEFENSIVE_ATTACK': 'Tấn công tự vệ',
+            }[tag] ??
+            tag,
+      )
+      .toList();
+
+  String get dangerLabel =>
+      const {
+        'YES': 'Có nguy hiểm',
+        'NO': 'Không ghi nhận nguy hiểm',
+        'UNKNOWN': 'Chưa xác định',
+      }[text('dangerStatus')] ??
+      '';
   String get group =>
       const {
         'MAMMAL': 'Thú',
