@@ -450,6 +450,105 @@ class SubmissionManagementTests {
         expectUnread(1);
     }
 
+    @Test
+    void exploresWholeRegionsWithCombinedFiltersAndKeepsExactGpsPrivate() throws Exception {
+        Species common = mapSpecies("Loài công khai", "PUBLIC", "LC", true);
+        Species second = mapSpecies("Loài công khai khác", "PUBLIC", "LC", true);
+        Species restricted = mapSpecies("Chỉ quản trị", "ADMIN_ONLY", "LC", true);
+        Species threatened = mapSpecies("Loài nguy cấp", "PUBLIC", "EN", true);
+        Species inactive = mapSpecies("Loài ẩn", "PUBLIC", "LC", false);
+
+        approveMapObservation(common, ownerSession, "2024-12-31T17:00:00Z", 106.67, 11);
+        approveMapObservation(common, otherSession, "2025-01-01T10:00:00Z", 106.68, 12);
+        approveMapObservation(common, ownerSession, "2025-01-01T17:00:00Z", 106.68, 13);
+        approveMapObservation(common, ownerSession, "2025-01-01T10:00:00Z", 106.70, 14);
+        approveMapObservation(second, ownerSession, "2025-01-01T10:00:00Z", 106.68, 15);
+        approveMapObservation(restricted, ownerSession, "2025-01-01T10:00:00Z", 106.68, 16);
+        approveMapObservation(threatened, ownerSession, "2025-01-01T10:00:00Z", 106.68, 17);
+        approveMapObservation(inactive, ownerSession, "2025-01-01T10:00:00Z", 106.68, 18);
+
+        mvc.perform(get("/api/map/species").header("Authorization", bearer(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].speciesId", containsInAnyOrder(common.getId().toString(), second.getId().toString())));
+        mvc.perform(mapWindow("/api/map/regions").header("Authorization", bearer(owner)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.summary.count").value(4))
+                .andExpect(jsonPath("$.summary.speciesCount").value(2));
+        mvc.perform(mapWindow("/api/map/regions").header("Authorization", bearer(owner))
+                        .param("speciesId", common.getId().toString()).param("mine", "true")
+                        .param("fromDate", "2025-01-01").param("toDate", "2025-01-01"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.summary.count").value(1))
+                .andExpect(jsonPath("$.summary.species[0].speciesId").value(common.getId().toString()))
+                .andExpect(jsonPath("$.regions[0].regionId").value("107:1066"))
+                .andExpect(jsonPath("$.regions[0].longitude").value(106.65))
+                .andExpect(jsonPath("$.regions[0].latitude").value(10.75))
+                .andExpect(jsonPath("$.regions[0].submissionId").doesNotExist());
+        mvc.perform(mapWindow("/api/map/regions/107:1066").header("Authorization", bearer(owner))
+                        .param("speciesId", common.getId().toString()).param("mine", "true")
+                        .param("fromDate", "2025-01-01").param("toDate", "2025-01-01"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.summary.count").value(1))
+                .andExpect(jsonPath("$.summary.latestCapturedAt").value("2024-12-31T17:00:00Z"));
+        mvc.perform(get("/api/map/regions/107:1066").header("Authorization", bearer(owner))
+                        .param("speciesId", restricted.getId().toString()).param("mine", "true"))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/map/regions/107:1066").header("Authorization", bearer(owner))
+                        .param("speciesId", threatened.getId().toString()).param("mine", "true"))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/map/density").header("Authorization", bearer(owner)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.cellSize").value(0.1))
+                .andExpect(jsonPath("$.cells[0].count").isNumber());
+    }
+
+    @Test
+    void rejectsMalformedMapFiltersAndRequiresJwt() throws Exception {
+        mvc.perform(get("/api/map/regions")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/map/species")).andExpect(status().isUnauthorized());
+        for (var invalid : Map.of("south", "NaN", "north", "10", "fromDate", "2025-02-30",
+                "mine", "bad", "speciesId", "bad").entrySet()) {
+            mvc.perform(get("/api/map/regions").header("Authorization", bearer(owner))
+                            .param(invalid.getKey(), invalid.getValue()))
+                    .andExpect(status().isBadRequest());
+        }
+        mvc.perform(get("/api/map/regions").header("Authorization", bearer(owner))
+                        .param("fromDate", "2025-02-01").param("toDate", "2025-01-01"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/map/regions/900:0").header("Authorization", bearer(owner)))
+                .andExpect(status().isBadRequest());
+    }
+
+    private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder mapWindow(String url) {
+        return get(url).param("south", "10.74").param("north", "10.76")
+                .param("west", "106.64").param("east", "106.69");
+    }
+
+    private Species mapSpecies(String name, String visibility, String conservation, boolean active) {
+        var item = new Species(name);
+        ReflectionTestUtils.setField(item, "locationVisibility",
+                org.vnwildlife.backend.species.enums.LocationVisibility.valueOf(visibility));
+        ReflectionTestUtils.setField(item, "conservationStatus",
+                org.vnwildlife.backend.species.enums.ConservationStatus.valueOf(conservation));
+        ReflectionTestUtils.setField(item, "active", active);
+        return species.saveAndFlush(item);
+    }
+
+    private void approveMapObservation(Species confirmed, MockHttpSession session, String capturedAt,
+                                       double longitude, int imageWidth) throws Exception {
+        var body = metadata(UUID.randomUUID());
+        body.put("capturedAt", capturedAt);
+        body.put("location", Map.of("latitude", 10.751, "longitude", longitude, "recordedAt", capturedAt));
+        var id = UUID.fromString(send(body, pngBytes(imageWidth, 6), session, 201).get("id").asText());
+        // Loài ẩn vẫn phải bị loại khi admin ẩn sau lần duyệt.
+        boolean wasActive = confirmed.isActive();
+        if (!wasActive) {
+            ReflectionTestUtils.setField(confirmed, "active", true);
+            species.saveAndFlush(confirmed);
+        }
+        service.approve(admin.getId(), id, confirmed.getId());
+        if (!wasActive) {
+            ReflectionTestUtils.setField(confirmed, "active", false);
+            species.saveAndFlush(confirmed);
+        }
+    }
+
     private org.vnwildlife.backend.notification.entity.Notification notificationOf(UUID submissionId) {
         return notifications.findAll().stream().filter(n -> n.getSubmission().getId().equals(submissionId)).findFirst().orElseThrow();
     }

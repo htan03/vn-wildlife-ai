@@ -65,7 +65,8 @@ public class ApiSecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/me/notifications", "/api/me/notifications/**").authenticated()
                         .requestMatchers(HttpMethod.PATCH, "/api/me/notifications/*/read").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/me/diary", "/api/me/diary/**").authenticated()
-                        .requestMatchers(HttpMethod.GET, "/api/map/density").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/map/density", "/api/map/species",
+                                "/api/map/regions", "/api/map/regions/*").authenticated()
                         .anyRequest().denyAll()); // còn lại chặn hết
         return http.build();
     }
