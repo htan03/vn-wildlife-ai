@@ -11,6 +11,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.vnwildlife.backend.auth.dto.LoginRequest;
 import org.vnwildlife.backend.auth.dto.LoginResponse;
 import org.vnwildlife.backend.auth.service.JwtTokenService;
+import org.vnwildlife.backend.auth.service.RefreshSessionRepository;
+import org.vnwildlife.backend.auth.service.RefreshSessionService;
 import org.vnwildlife.backend.auth.service.imp.AuthServiceImpl;
 import org.vnwildlife.backend.user.entity.User;
 import org.vnwildlife.backend.user.enums.UserStatus;
@@ -37,7 +39,7 @@ class AuthLoginWhiteBoxTests {
     void setUp() {
         // Constructor tạo mã băm giả bằng encode(); cố định giá trị để kiểm tra nhánh 2T.
         when(encoder.encode(anyString())).thenReturn("$dummy");
-        service = new AuthServiceImpl(users, encoder, tokens);
+        service = new AuthServiceImpl(users, encoder, new RefreshSessionService(mock(RefreshSessionRepository.class), users, tokens));
         user01 = new User("user01@vnwildlife.test", "$hash", "An");
     }
 

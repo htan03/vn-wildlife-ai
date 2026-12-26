@@ -35,6 +35,6 @@ public class AuthExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ProblemDetail malformed(HttpMessageNotReadableException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
-                "JSON không hợp lệ; chỉ được gửi email và password");
+                "JSON xác thực không hợp lệ");
     }
 }

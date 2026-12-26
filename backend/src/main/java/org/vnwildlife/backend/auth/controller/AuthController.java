@@ -8,6 +8,8 @@ import org.springframework.web.bind.annotation.*;
 import org.vnwildlife.backend.auth.UserPrincipal;
 import org.vnwildlife.backend.auth.dto.LoginRequest;
 import org.vnwildlife.backend.auth.dto.LoginResponse;
+import org.vnwildlife.backend.auth.dto.RefreshTokenRequest;
+import org.vnwildlife.backend.auth.service.RefreshSessionService;
 import org.vnwildlife.backend.auth.service.AuthService;
 import org.vnwildlife.backend.user.dto.UpdateDisplayNameRequest;
 import org.vnwildlife.backend.user.dto.UserResponse;
@@ -16,8 +18,22 @@ import org.vnwildlife.backend.user.dto.UserResponse;
 public class AuthController {
     private final AuthService authService;
 
-    public AuthController(AuthService authService) {
+    private final RefreshSessionService refreshSessions;
+
+    public AuthController(AuthService authService, RefreshSessionService refreshSessions) {
         this.authService = authService;
+        this.refreshSessions = refreshSessions;
+    }
+
+    @PostMapping("/api/auth/refresh")
+    public ResponseEntity<LoginResponse> refresh(@Valid @RequestBody RefreshTokenRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(refreshSessions.refresh(request.refreshToken()));
+    }
+
+    @PostMapping("/api/auth/logout")
+    public ResponseEntity<Void> logout(@Valid @RequestBody RefreshTokenRequest request) {
+        refreshSessions.logout(request.refreshToken());
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
     }
 
     @PostMapping("/api/auth/login")

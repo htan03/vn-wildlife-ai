@@ -56,7 +56,7 @@ public class ApiSecurityConfig {
                         }))
                 // Danh sách phân quyền cho phép và không cho phép.
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register").permitAll() // everyone
+                        .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register", "/api/auth/refresh", "/api/auth/logout").permitAll() // everyone
                         .requestMatchers(HttpMethod.GET, "/api/me", "/api/me/avatar", "/api/me/submissions", "/api/me/submissions/**").authenticated() // phải có JWT, chỉ kiểm tra đã đăng nhập chưa
                         .requestMatchers(HttpMethod.PUT, "/api/me/avatar").authenticated()
                         .requestMatchers(HttpMethod.DELETE, "/api/me/avatar").authenticated()

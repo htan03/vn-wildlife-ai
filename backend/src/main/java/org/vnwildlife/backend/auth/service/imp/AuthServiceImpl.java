@@ -8,7 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.vnwildlife.backend.auth.dto.LoginRequest;
 import org.vnwildlife.backend.auth.dto.LoginResponse;
 import org.vnwildlife.backend.auth.service.AuthService;
-import org.vnwildlife.backend.auth.service.JwtTokenService;
+import org.vnwildlife.backend.auth.service.RefreshSessionService;
 import org.vnwildlife.backend.user.dto.UserResponse;
 import org.vnwildlife.backend.user.entity.User;
 import org.vnwildlife.backend.user.enums.UserStatus;
@@ -21,19 +21,20 @@ import java.util.UUID;
 public class AuthServiceImpl implements AuthService {
     private final UserRepository users;
     private final PasswordEncoder passwordEncoder;
-    private final JwtTokenService tokens;
+    private final RefreshSessionService refreshSessions;
     //[Bảo mật] Chống tấn công timing
     private final String dummyPasswordHash;
 
-    public AuthServiceImpl(UserRepository users, PasswordEncoder passwordEncoder, JwtTokenService tokens) {
+    public AuthServiceImpl(UserRepository users, PasswordEncoder passwordEncoder, RefreshSessionService refreshSessions) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
-        this.tokens = tokens;
+        this.refreshSessions = refreshSessions;
         // Email không tồn tại vẫn thực hiện kiểm tra BCrypt để hạn chế chênh lệch thời gian phản hồi.
         dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
     @Override
+    @Transactional
     public LoginResponse login(LoginRequest request) {
         var user = users.findByEmailIgnoreCase(request.email()).orElse(null);
         boolean passwordMatches = passwordEncoder.matches(request.password(),
@@ -47,8 +48,7 @@ public class AuthServiceImpl implements AuthService {
         if (user.getStatus() != UserStatus.ACTIVE) {
             throw new LockedException("Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.");
         }
-        var token = tokens.issue(user.getId(), user.getTokenVersion());
-        return new LoginResponse(token.value(), "Bearer", token.expiresIn(), token.expiresAt(), UserResponse.from(user));
+        return refreshSessions.start(user);
     }
 
     @Override

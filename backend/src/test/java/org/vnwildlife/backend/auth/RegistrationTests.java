@@ -28,6 +28,7 @@ class RegistrationTests {
     @Autowired WebApplicationContext context;
     @Autowired UserRepository users;
     @Autowired PasswordEncoder encoder;
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
     private MockMvc mvc;
 
     @BeforeEach
@@ -67,6 +68,57 @@ class RegistrationTests {
                 .andExpect(header().string("Access-Control-Allow-Origin", WEB_ORIGIN))
                 .andExpect(jsonPath("$.role").value("USER")).andExpect(jsonPath("$.status").value("ACTIVE"))
                 .andExpect(jsonPath("$.passwordHash").doesNotExist());
+    }
+
+    @Test
+    void rotatesRefreshTokenAndRevokesItAfterLogoutOrAccountLock() throws Exception {
+        var mapper = JsonMapper.builder().build();
+        var account = "{\"displayName\":\"Refresh Tester\",\"email\":\"refresh@example.org\",\"password\":\"Test-pass123\"}";
+        mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(account))
+                .andExpect(status().isCreated());
+        var request = post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"refresh@example.org\",\"password\":\"Test-pass123\"}");
+        var login = mapper.readTree(mvc.perform(request).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        var old = login.get("refreshToken").asText();
+        var accessExpiry = java.time.Instant.parse(login.get("expiresAt").asText());
+        var refreshExpiry = java.time.Instant.parse(login.get("refreshExpiresAt").asText());
+        var gap = java.time.Duration.between(accessExpiry, refreshExpiry).toSeconds();
+        assertTrue(Math.abs(gap - (7 * 86400 - 900)) <= 2);
+        var refresh = mapper.readTree(mvc.perform(refreshRequest("refresh", old))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.expiresIn").value(900)).andReturn().getResponse().getContentAsString());
+        var rotated = refresh.get("refreshToken").asText();
+        assertNotEquals(old, rotated);
+        assertEquals(login.get("refreshExpiresAt"), refresh.get("refreshExpiresAt"));
+        mvc.perform(refreshRequest("refresh", old)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/me").header("Authorization", "Bearer " + refresh.get("accessToken").asText()))
+                .andExpect(status().isOk());
+
+        mvc.perform(refreshRequest("logout", rotated)).andExpect(status().isNoContent());
+        mvc.perform(refreshRequest("refresh", rotated)).andExpect(status().isUnauthorized());
+
+        var expired = mapper.readTree(mvc.perform(request).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString()).get("refreshToken").asText();
+        jdbc.update("update auth_refresh_sessions set expires_at = ? where id = ?",
+                java.time.OffsetDateTime.now().minusMinutes(1), java.util.UUID.fromString(expired.substring(0, 36)));
+        mvc.perform(refreshRequest("refresh", expired)).andExpect(status().isUnauthorized());
+
+        var beforeLock = mapper.readTree(mvc.perform(request).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString()).get("refreshToken").asText();
+        var user = users.findByEmailIgnoreCase("refresh@example.org").orElseThrow();
+        user.changeStatus(org.vnwildlife.backend.user.enums.UserStatus.BLOCKED);
+        users.saveAndFlush(user);
+        mvc.perform(refreshRequest("refresh", beforeLock)).andExpect(status().isUnauthorized());
+        user.changeStatus(org.vnwildlife.backend.user.enums.UserStatus.ACTIVE);
+        users.saveAndFlush(user);
+        mvc.perform(refreshRequest("refresh", beforeLock)).andExpect(status().isUnauthorized());
+    }
+
+    private static org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder refreshRequest(
+            String action, String token) {
+        return post("/api/auth/" + action).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"refreshToken\":\"" + token + "\"}");
     }
 
     @Test

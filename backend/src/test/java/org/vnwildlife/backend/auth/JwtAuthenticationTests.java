@@ -31,6 +31,8 @@ import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 import org.vnwildlife.backend.auth.controller.*;
 import org.vnwildlife.backend.auth.service.JwtTokenService;
 import org.vnwildlife.backend.auth.service.imp.AuthServiceImpl;
+import org.vnwildlife.backend.auth.service.RefreshSessionRepository;
+import org.vnwildlife.backend.auth.service.RefreshSessionService;
 import org.vnwildlife.backend.config.*;
 import org.vnwildlife.backend.submission.controller.*;
 import org.vnwildlife.backend.submission.dto.SubmissionResponse;
@@ -62,12 +64,13 @@ class JwtAuthenticationTests {
     @Configuration
     @EnableWebMvc
     @Import({SecurityConfig.class, ApiSecurityConfig.class, AdminUserDetailsService.class, JwtTokenService.class,
-            AuthServiceImpl.class, AuthController.class, AuthExceptionHandler.class,
+            AuthServiceImpl.class, RefreshSessionService.class, AuthController.class, AuthExceptionHandler.class,
             UserController.class, UserServiceImpl.class, UserExceptionHandler.class,
             SubmissionController.class, SubmissionExceptionHandler.class, CsrfController.class})
     static class TestConfig {
         // Context MVC tối giản cần bộ chuyển đổi của Boot để đọc cấu hình Duration giống ứng dụng thật.
         @Bean static ConversionService conversionService() { return ApplicationConversionService.getSharedInstance(); }
+        @Bean RefreshSessionRepository refreshSessions() { return mock(RefreshSessionRepository.class); }
         @Bean UserRepository userRepository() { return mock(UserRepository.class); }
         @Bean SubmissionService submissionService() { return mock(SubmissionService.class); }
     }
