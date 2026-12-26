@@ -23,7 +23,20 @@ class DetectionPainter extends CustomPainter {
     Colors.cyan,
     Colors.pink,
     Colors.yellow,
+    Colors.deepPurpleAccent,
+    Colors.lightBlue,
+    Colors.deepOrange,
+    Colors.indigoAccent,
+    Colors.lime,
+    Colors.teal,
+    Colors.amber,
+    Colors.redAccent,
+    Colors.purple,
+    Colors.brown,
   ];
+
+  static Color colorForClassId(int classId) =>
+      _colors[classId % _colors.length];
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -56,7 +69,7 @@ class DetectionPainter extends CustomPainter {
         offsetY + originalRect.bottom * displayScale,
       );
 
-      final color = _colors[detection.classId % _colors.length];
+      final color = colorForClassId(detection.classId);
 
       final boxPaint = Paint()
         ..color = color
@@ -77,8 +90,11 @@ class DetectionPainter extends CustomPainter {
       final textPainter = TextPainter(
         text: TextSpan(
           text: '$className $percentage%',
-          style: const TextStyle(
-            color: Colors.black,
+          style: TextStyle(
+            color:
+                ThemeData.estimateBrightnessForColor(color) == Brightness.dark
+                ? Colors.white
+                : Colors.black,
             fontSize: 14,
             fontWeight: FontWeight.bold,
           ),

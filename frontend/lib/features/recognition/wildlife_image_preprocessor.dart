@@ -7,25 +7,57 @@ import 'prepared_image.dart';
 
 class ImagePreprocessor {
   static const int inputSize = 640;
+  static const int _maxLongSide = 2048;
+  static const int _maxJpegBytes = 5 * 1024 * 1024;
 
   PreparedImage prepare(Uint8List imageBytes) {
     final decode = img.decodeImage(imageBytes);
     if (decode == null) throw const FormatException('Không thể giải mã');
     // Ép về 8bit, các dòng điện thoại khác có thể chụp ra ảnh 10/12/16bit
-    final image = img
+    var oriented = img
         .bakeOrientation(decode)
         .convert(format: img.Format.uint8, numChannels: 3);
+    final longSide = math.max(oriented.width, oriented.height);
+    if (longSide > _maxLongSide) {
+      final scale = _maxLongSide / longSide;
+      oriented = img.copyResize(
+        oriented,
+        width: math.max(1, (oriented.width * scale).round()),
+        height: math.max(1, (oriented.height * scale).round()),
+        interpolation: img.Interpolation.linear,
+      );
+    }
+
+    // Chép pixel sang ảnh mới để bỏ EXIF, bao gồm tọa độ có sẵn trong tệp gốc.
+    final clean = img.Image(
+      width: oriented.width,
+      height: oriented.height,
+      numChannels: 3,
+    );
+    img.compositeImage(clean, oriented);
+    var jpeg = img.encodeJpg(clean, quality: 90);
+    for (
+      var quality = 80;
+      jpeg.lengthInBytes > _maxJpegBytes && quality >= 30;
+      quality -= 10
+    ) {
+      jpeg = img.encodeJpg(clean, quality: quality);
+    }
+    if (jpeg.lengthInBytes > _maxJpegBytes) {
+      throw const FormatException('Không thể nén ảnh xuống tối đa 5 MB.');
+    }
+    final image = img.decodeJpg(jpeg);
+    if (image == null) {
+      throw const FormatException('Không thể đọc ảnh JPEG đã chuẩn hóa.');
+    }
 
     // Giữ tỷ lệ và thêm viền để được ảnh 640 × 640
     final result = _letterbox(image);
     // Chuyển ảnh thành dữ liệu số thực theo thứ tự CHW
     final inputData = _toCHWFloat32(result.image);
-    // Bản hiển thị giữ kích thước trước resize, đã áp dụng chiều EXIF
-    final displayBytes = Uint8List.fromList(img.encodePng(image));
-
     return PreparedImage(
       inputData: inputData,
-      displayBytes: displayBytes,
+      displayBytes: jpeg,
       letterbox: result.info,
     );
   }
