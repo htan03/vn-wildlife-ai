@@ -1,6 +1,7 @@
 package org.vnwildlife.backend.user;
 
 import jakarta.servlet.Filter;
+import jakarta.servlet.http.Part;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -9,6 +10,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -37,6 +39,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collection;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.containsString;
@@ -245,6 +248,28 @@ class UserAvatarTests {
         });
         assertEquals(key, users.findById(owner.getId()).orElseThrow().getAvatarImageKey());
         assertTrue(Files.exists(avatarDirectory.resolve(key)));
+    }
+
+    // MockMvc không tự kiểm tra giới hạn 5 MB, nên giả lập lỗi mà Tomcat ném ra khi đọc file quá lớn.
+    @Test
+    void explainsWhenServerRejectsOversizedUpload() throws Exception {
+        String ownerToken = bearer(owner);
+        for (String path : new String[]{"/api/me/avatar", "/api/submissions"}) {
+            mvc.perform(servletContext -> {
+                        var request = new MockHttpServletRequest(servletContext,
+                                path.endsWith("avatar") ? "PUT" : "POST", path) {
+                            @Override
+                            public Collection<Part> getParts() {
+                                throw new IllegalStateException("The field image exceeds its maximum permitted size");
+                            }
+                        };
+                        request.setContentType("multipart/form-data; boundary=test");
+                        request.addHeader(HttpHeaders.AUTHORIZATION, ownerToken);
+                        return request;
+                    })
+                    .andExpect(status().isPayloadTooLarge())
+                    .andExpect(jsonPath("$.detail").value(containsString("Ảnh tối đa 5 MB")));
+        }
     }
 
     private MockMultipartFile image(int color) throws Exception {
