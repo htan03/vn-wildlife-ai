@@ -386,31 +386,11 @@ h1, h2 {
     min-width: 0
 }
 
-.login-topline {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px
-}
-
 .portal-label {
     font-size: 9px;
     letter-spacing: 1.8px;
     font-weight: 700;
     color: #7d8579
-}
-
-.access-tag {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-    font-size: 10px;
-    color: #8b9186
-}
-
-.access-tag .icon {
-    width: 13px;
-    height: 13px
 }
 
 .login-form-inner {
@@ -436,13 +416,6 @@ h1, h2 {
     line-height: 1.17;
     margin: 16px 0 20px;
     letter-spacing: -1.7px
-}
-
-.form-intro {
-    font-size: 13px;
-    color: var(--muted);
-    line-height: 1.8;
-    margin-bottom: 32px
 }
 
 .login-form {
@@ -538,30 +511,10 @@ h1, h2 {
     opacity: .7
 }
 
-.login-restriction {
-    display: flex;
-    gap: 8px;
-    align-items: flex-start;
-    font-size: 10px;
-    color: #8b9386;
-    margin: 19px 0 0;
-    line-height: 1.6
-}
-
-.login-restriction .icon {
-    width: 13px;
-    height: 15px;
-    margin-top: 1px
-}
-
 .login-form-panel > .site-footer {
     padding-top: 18px;
     border-top: 1px solid var(--line);
     font-size: 9px
-}
-
-.login-form-panel > .site-footer > span:last-child {
-    display: none
 }
 
 .notice {
@@ -1838,10 +1791,6 @@ html:has(.dashboard-page) {
         padding: 30px 30px 24px
     }
 
-    .access-tag {
-        font-size: 8px
-    }
-
     .login-form-inner {
         max-width: 340px
     }
@@ -1933,15 +1882,7 @@ html:has(.dashboard-page) {
         padding: 25px 25px 30px
     }
 
-    .login-topline {
-        padding-bottom: 15px
-    }
-
     .portal-label {
-        font-size: 8px
-    }
-
-    .access-tag {
         font-size: 8px
     }
 
@@ -1963,11 +1904,6 @@ html:has(.dashboard-page) {
     .login-form-inner h1 {
         font-size: 43px;
         margin-top: 13px
-    }
-
-    .form-intro {
-        font-size: 12px;
-        margin-bottom: 27px
     }
 
     .login-form {
@@ -2339,16 +2275,8 @@ html:has(.dashboard-page) {
     font-size: 13px;
 }
 
-.login-restriction {
-    font-size: 11px;
-}
-
 .portal-label {
     font-size: 10px;
-}
-
-.access-tag {
-    font-size: 11px;
 }
 
 .preview-banner {
@@ -2375,10 +2303,6 @@ html:has(.dashboard-page) {
 }
 
 @media (max-width: 920px) {
-    .access-tag {
-        font-size: 9px;
-    }
-
     .story-art {
         width: 116%;
         right: -45px;
@@ -2394,10 +2318,6 @@ html:has(.dashboard-page) {
 
 @media (max-width: 620px) {
     .portal-label {
-        font-size: 9px;
-    }
-
-    .access-tag {
         font-size: 9px;
     }
 
@@ -2561,4 +2481,106 @@ html:has(.dashboard-page) {
     font-size: 13px;
     font-weight: 600;
     white-space: nowrap;
+}
+
+.login-page {
+    min-height: 100dvh;
+    padding: 0;
+}
+
+.login-shell {
+    min-height: 100dvh;
+    border: 0;
+}
+
+.login-story {
+    min-height: 0;
+    padding-block: 28px 20px;
+}
+
+.login-story .story-heading {
+    margin-top: clamp(20px, 5vh, 48px);
+}
+
+.login-story .story-title {
+    font-size: clamp(36px, 4vw, 48px);
+    margin-block: 16px 12px;
+}
+
+.login-story .story-art {
+    position: static;
+    align-self: flex-end;
+    width: min(78%, 390px, 31dvh);
+    margin-top: auto;
+    opacity: 1;
+    transform: translate(25%, 13%);
+}
+
+.login-story .story-bottom {
+    padding-top: 16px;
+}
+
+.login-form-panel {
+    padding-block: 24px 18px;
+}
+
+.login-form-inner {
+    padding-block: 24px;
+}
+
+.login-form-inner h1 {
+    font-size: 32px;
+    line-height: 1.2;
+    margin: 0 0 20px;
+    letter-spacing: -.02em;
+}
+
+.login-form {
+    gap: 16px;
+}
+
+.login-page .portal-label {
+    display: block;
+    margin-bottom: 6px;
+    color: #505e52;
+    font-size: 13px;
+    letter-spacing: .04em;
+}
+
+.login-form-panel > .site-footer {
+    color: #505e52;
+}
+
+.login-submit[aria-busy=true] > .icon {
+    display: none;
+}
+
+.login-submit[aria-busy=true]::after {
+    content: "";
+    width: 16px;
+    height: 16px;
+    flex: none;
+    border: 2px solid currentColor;
+    border-inline-end-color: transparent;
+    border-radius: 50%;
+    animation: login-spin .75s linear infinite;
+}
+
+@keyframes login-spin {
+    to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .login-submit[aria-busy=true]::after { animation: none; }
+}
+
+@media (max-width: 620px) {
+    .login-form-panel {
+        min-height: 100dvh;
+        padding: 20px 24px;
+    }
+
+    .login-form-inner > .form-brand {
+        margin-bottom: 24px;
+    }
 }

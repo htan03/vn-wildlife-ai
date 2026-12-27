@@ -21,30 +21,21 @@
           <p class="story-description">Cùng kiểm chứng những quan sát<br>về động vật hoang dã Việt Nam.</p>
         </div>
         <div class="story-art">
-          <img th:src="@{/images/field-study.svg}" src="/images/field-study.svg" alt="" width="560" height="440">
+          <img th:src="@{/images/field-study.svg}" src="/images/field-study.svg" alt="" width="226" height="332">
         </div>
         <div class="story-bottom">
-          <span class="specimen-index">01 — NHẬT KÝ SINH THÁI</span>
+          <span class="specimen-index">NHẬT KÝ SINH THÁI</span>
           <span class="story-line"></span>
           <span class="story-sign">Quan sát. Hiểu. Bảo vệ.</span>
         </div>
       </section>
       <section class="login-form-panel" aria-labelledby="loginHeading">
-        <div class="login-topline">
-          <span class="portal-label">CỔNG QUẢN TRỊ</span>
-          <span class="access-tag">
-            <svg class="icon " viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="5" y="10" width="14" height="11" rx="2"></rect>
-              <path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"></path>
-            </svg> Truy cập có phân quyền</span>
-        </div>
         <div class="login-form-inner">
           <div class="form-brand">
             <div th:replace="~{fragments/admin-ui :: brand}"></div>
           </div>
-          <div class="section-number">/ ĐĂNG NHẬP</div>
-          <h1 id="loginHeading">Chào bạn<br>trở lại.</h1>
-          <p class="form-intro">Đăng nhập để quản lý danh mục<br class="desktop-break"> và kiểm duyệt các đóng góp mới.</p>
+          <span class="portal-label">Cổng quản trị</span>
+          <h1 id="loginHeading">Đăng nhập</h1>
           <div class="notice notice-error" role="alert" th:if="${param.error}" data-auth-error>
             <svg class="icon " viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="9"></circle>
@@ -92,11 +83,6 @@
               </svg>
             </button>
           </form>
-          <p class="login-restriction">
-            <svg class="icon " viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-Q9V6l8-3Z"></path>
-              <path d="m8 12 3 3 5-6"></path>
-            </svg> Chỉ dành cho tài khoản quản trị được cấp quyền.</p>
         </div>
         <div th:replace="~{fragments/admin-ui :: footer}"></div>
       </section>
