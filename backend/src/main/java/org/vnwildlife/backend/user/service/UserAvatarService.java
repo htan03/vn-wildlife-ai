@@ -1,6 +1,6 @@
 package org.vnwildlife.backend.user.service;
 
-import org.springframework.core.io.Resource;
+import org.vnwildlife.backend.media.ImageStore.StoredImage;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -73,11 +73,11 @@ public class UserAvatarService {
         return UserResponse.from(users.saveAndFlush(user));
     }
 
-    public Resource getOwnAvatar(UUID userId) {
+    public StoredImage getOwnAvatar(UUID userId) {
         return images.load(requireActiveUser(findUser(userId)).getAvatarImageKey());
     }
 
-    public Resource getAvatarForAdmin(UUID userId) {
+    public StoredImage getAvatarForAdmin(UUID userId) {
         return images.load(findUser(userId).getAvatarImageKey());
     }
 

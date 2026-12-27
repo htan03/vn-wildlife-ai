@@ -1,29 +1,26 @@
 package org.vnwildlife.backend.media;
 
-import org.springframework.core.io.FileSystemResource;
-import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
+import org.vnwildlife.backend.media.ImageStore.StoredImage;
 import javax.imageio.ImageIO;
 import java.awt.Graphics2D;
 import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.io.*;
 import java.nio.*;
-import java.nio.file.*;
+import java.nio.file.FileAlreadyExistsException;
 import java.security.*;
 import java.util.*;
-import java.util.regex.Pattern;
 
 public abstract class LocalImageStorage {
     public static final long MAX_BYTES = 5L * 1024 * 1024;
-    private static final Pattern KEY = Pattern.compile("[0-9a-f-]{36}\\.(jpg|png)");
-    private final Path directory;
+    private final ImageStore imageStore;
     private final String imageLabel;
 
-    protected LocalImageStorage(String directory, String imageLabel) {
-        this.directory = Path.of(directory).toAbsolutePath().normalize();
+    protected LocalImageStorage(ImageStore imageStore, String imageLabel) {
+        this.imageStore = imageStore;
         this.imageLabel = imageLabel;
     }
 
@@ -67,40 +64,23 @@ public abstract class LocalImageStorage {
 
     public String store(PreparedImage image) {
         String key = UUID.randomUUID() + image.extension();
-        Path target = resolve(key);
         try {
-            Files.createDirectories(directory);
-            Files.write(target, image.displayBytes(), StandardOpenOption.CREATE_NEW);
+            imageStore.write(key, image.displayBytes());
             return key;
         } catch (FileAlreadyExistsException exception) {
             // Không xóa hay ghi đè file của lần xử lý khác nếu UUID trùng.
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Tên file bị trùng, vui lòng gửi lại");
         } catch (IOException exception) {
-            delete(key);
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Không lưu được ảnh " + imageLabel);
         }
     }
 
-    public Resource load(String key) {
-        Path path = resolve(key);
-        if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy ảnh");
-        }
-        return new FileSystemResource(path);
+    public StoredImage load(String key) {
+        return imageStore.read(key);
     }
 
     public void delete(String key) {
-        try { Files.deleteIfExists(resolve(key)); }
-        catch (IOException exception) {
-            org.slf4j.LoggerFactory.getLogger(getClass()).warn("Chưa dọn được file ảnh {} không còn sử dụng", imageLabel);
-        }
-    }
-
-    private Path resolve(String key) {
-        if (key == null || !KEY.matcher(key).matches()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy ảnh");
-        Path path = directory.resolve(key).normalize();
-        if (!directory.equals(path.getParent())) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy ảnh");
-        return path;
+        imageStore.delete(key);
     }
 
     public static String sha256(byte[] bytes) {

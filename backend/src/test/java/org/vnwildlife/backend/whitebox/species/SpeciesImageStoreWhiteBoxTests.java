@@ -1,5 +1,6 @@
 package org.vnwildlife.backend.whitebox.species;
 
+import org.vnwildlife.backend.media.FileImageStore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -11,6 +12,7 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.file.*;
 import java.util.Arrays;
 import java.util.List;
@@ -27,7 +29,7 @@ class SpeciesImageStoreWhiteBoxTests {
 
     @BeforeEach
     void setUp() {
-        storage = new SpeciesImageStorage(directory.toString());
+        storage = new SpeciesImageStorage(new FileImageStore(directory.toString()));
     }
 
     @Test
@@ -168,14 +170,20 @@ class SpeciesImageStoreWhiteBoxTests {
         assertEquals(List.of(), savedFiles());
     }
 
-    // Files.write tạo file thật rồi ném lỗi; các lệnh khác của Files vẫn chạy như bình thường.
+    // Giả lập lỗi khi mở file trùng hoặc khi ghi sau khi đã tạo file.
     private void assertWriteError(IOException failure, int status, String message) throws Exception {
         MultipartFile image = file(realImage("png"));
         ResponseStatusException error;
         try (var files = mockStatic(Files.class, call -> {
-            if (!call.getMethod().getName().equals("write")) return call.callRealMethod();
+            if (!call.getMethod().getName().equals("newOutputStream")) return call.callRealMethod();
             assertTrue(call.<Path>getArgument(0).toFile().createNewFile());
-            throw failure;
+            if (failure instanceof FileAlreadyExistsException) throw failure;
+            return new OutputStream() {
+                @Override
+                public void write(int value) throws IOException {
+                    throw failure;
+                }
+            };
         })) {
             error = assertThrows(ResponseStatusException.class, () -> storage.store(image));
         }

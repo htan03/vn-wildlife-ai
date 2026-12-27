@@ -30,6 +30,11 @@
         <java.version>21</java.version>
     </properties>
     <dependencies>
+        <dependency>
+            <groupId>com.cloudinary</groupId>
+            <artifactId>cloudinary-http5</artifactId>
+            <version>2.8.0</version>
+        </dependency>
         <!-- Lọc HTML bài Wiki tại backend, không tin nội dung do trình duyệt gửi lên. -->
         <dependency>
             <groupId>com.googlecode.owasp-java-html-sanitizer</groupId>

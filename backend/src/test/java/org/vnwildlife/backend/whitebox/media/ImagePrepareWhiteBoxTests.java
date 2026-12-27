@@ -1,5 +1,6 @@
 package org.vnwildlife.backend.whitebox.media;
 
+import org.vnwildlife.backend.media.FileImageStore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -25,7 +26,7 @@ class ImagePrepareWhiteBoxTests {
 
     @BeforeEach
     void setUp() {
-        storage = new SubmissionImageStorage(directory.toString());
+        storage = new SubmissionImageStorage(new FileImageStore(directory.toString()));
     }
 
     @Test

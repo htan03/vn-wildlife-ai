@@ -1,7 +1,7 @@
 package org.vnwildlife.backend.species.service.imp;
 
 import org.springframework.data.domain.*;
-import org.springframework.core.io.Resource;
+import org.vnwildlife.backend.media.ImageStore.StoredImage;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -127,7 +127,7 @@ public class SpeciesServiceImpl implements SpeciesService {
     }
 
     @Override
-    public Resource getCover(String key, boolean administrator) {
+    public StoredImage getCover(String key, boolean administrator) {
         // Khách chỉ xem ảnh gắn với mục active; admin xem được ảnh của mục đang ngừng hiển thị.
         boolean visible = administrator ? repository.existsByCoverImageKey(key)
                 : repository.existsByCoverImageKeyAndActiveTrue(key);

@@ -7,7 +7,7 @@ import org.vnwildlife.backend.species.dto.SpeciesOption;
 import org.vnwildlife.backend.submission.dto.CreateSubmissionRequest;
 import org.vnwildlife.backend.submission.dto.SubmissionResponse;
 import org.vnwildlife.backend.submission.dto.AdminSubmissionResponse;
-import org.springframework.core.io.Resource;
+import org.vnwildlife.backend.media.ImageStore.StoredImage;
 import org.vnwildlife.backend.submission.SubmissionStatus;
 
 import java.util.List;
@@ -50,7 +50,7 @@ public interface SubmissionService {
     // Chi tiết một đóng góp bất kỳ trạng thái (kèm vị trí GPS, thông tin quyết định); không có -> 404.
     AdminSubmissionResponse getAdminSubmission(UUID authenticatedAdminId, UUID submissionId);
     // Ảnh gốc của đóng góp cho admin xem khi kiểm duyệt.
-    Resource getAdminImage(UUID authenticatedAdminId, UUID submissionId);
+    StoredImage getAdminImage(UUID authenticatedAdminId, UUID submissionId);
 
     // Ô chọn Species Option: loài đang hoạt động, sắp theo tên.
     List<SpeciesOption> getSpeciesOptions(UUID authenticatedAdminId);
@@ -66,6 +66,6 @@ public interface SubmissionService {
     // Tạo thông báo cho người gửi trong cùng transaction.
     AdminSubmissionResponse reject(UUID authenticatedAdminId, UUID submissionId, String reason);
 
-    Resource getMyImage(UUID authenticatedUserId, UUID submissionId);
+    StoredImage getMyImage(UUID authenticatedUserId, UUID submissionId);
 
 }

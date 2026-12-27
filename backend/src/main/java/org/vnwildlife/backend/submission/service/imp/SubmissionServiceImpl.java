@@ -2,7 +2,7 @@ package org.vnwildlife.backend.submission.service.imp;
 
 import jakarta.validation.Validator;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.io.Resource;
+import org.vnwildlife.backend.media.ImageStore.StoredImage;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.*;
 import org.springframework.http.HttpStatus;
@@ -271,7 +271,7 @@ public class SubmissionServiceImpl implements SubmissionService {
     }
 
     @Override
-    public Resource getMyImage(UUID userId, UUID submissionId) {
+    public StoredImage getMyImage(UUID userId, UUID submissionId) {
         return reads.execute(status -> {
             activeUser(userId, false);
             return images.load(owned(userId, submissionId).getImageKey());
@@ -279,7 +279,7 @@ public class SubmissionServiceImpl implements SubmissionService {
     }
 
     @Override
-    public Resource getAdminImage(UUID adminId, UUID submissionId) {
+    public StoredImage getAdminImage(UUID adminId, UUID submissionId) {
         return reads.execute(status -> {
             activeUser(adminId, true);
             return images.load(submissions.findById(submissionId).orElseThrow(this::notFound).getImageKey());

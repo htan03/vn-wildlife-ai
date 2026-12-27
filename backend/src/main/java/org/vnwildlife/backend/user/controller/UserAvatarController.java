@@ -1,6 +1,7 @@
 package org.vnwildlife.backend.user.controller;
 
 import org.springframework.core.io.Resource;
+import org.vnwildlife.backend.media.ImageStore.StoredImage;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -50,10 +51,9 @@ public class UserAvatarController {
         return imageResponse(avatars.getAvatarForAdmin(id));
     }
 
-    private ResponseEntity<Resource> imageResponse(Resource image) {
-        MediaType mediaType = image.getFilename().endsWith(".png") ? MediaType.IMAGE_PNG : MediaType.IMAGE_JPEG;
+    private ResponseEntity<Resource> imageResponse(StoredImage image) {
         // URL giữ nguyên sau khi thay ảnh. Không cache để giao diện luôn lấy ảnh mới nhất.
-        return ResponseEntity.ok().contentType(mediaType).cacheControl(CacheControl.noStore())
-                .header("X-Content-Type-Options", "nosniff").body(image);
+        return ResponseEntity.ok().contentType(image.contentType()).cacheControl(CacheControl.noStore())
+                .header("X-Content-Type-Options", "nosniff").body(image.content());
     }
 }

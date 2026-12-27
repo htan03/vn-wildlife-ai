@@ -1,30 +1,26 @@
 package org.vnwildlife.backend.species.service;
 
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.io.Resource;
-import org.springframework.core.io.FileSystemResource;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
+import org.vnwildlife.backend.media.ImageStore;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
+import org.vnwildlife.backend.media.ImageStore.StoredImage;
 
 import javax.imageio.ImageIO;
 import java.io.*;
-import java.nio.file.*;
+import java.nio.file.FileAlreadyExistsException;
 import java.util.Locale;
 import java.util.UUID;
-import java.util.regex.Pattern;
 
 @Component
 public class SpeciesImageStorage {
     public static final long MAX_BYTES = 5L * 1024 * 1024;
-    private static final Pattern KEY = Pattern.compile("[0-9a-f-]{36}\\.(jpg|png)");
-    private final Path directory;
+    private final ImageStore imageStore;
 
-    public SpeciesImageStorage(@Value("${app.species.cover-directory:${user.home}/.vn-wildlife/species-covers}")
-                               String directory) {
-        // Chuẩn hóa đường dẫn bằng toAbsolutePath().normalize()
-        this.directory = Path.of(directory).toAbsolutePath().normalize();
+    public SpeciesImageStorage(@Qualifier("speciesCoverStore") ImageStore imageStore) {
+        this.imageStore = imageStore;
     }
 
     public String store(MultipartFile file) {
@@ -64,16 +60,11 @@ public class SpeciesImageStorage {
                         throw invalidImage("Ảnh sau xử lý vượt quá 5 MB; vui lòng giảm kích thước");
                     }
                     String key = UUID.randomUUID() + (format.equals("jpeg") ? ".jpg" : ".png");
-                    Files.createDirectories(directory);
-                    Path target = resolve(key);
                     try {
-                        Files.write(target, output.toByteArray(), StandardOpenOption.CREATE_NEW);
+                        imageStore.write(key, output.toByteArray());
                     } catch (FileAlreadyExistsException exception) {
                         // Không xóa file đã có nếu tên sinh ngẫu nhiên gặp xung đột.
                         throw new ResponseStatusException(HttpStatus.CONFLICT, "Tên ảnh bị trùng; vui lòng tải lại ảnh");
-                    } catch (IOException exception) {
-                        Files.deleteIfExists(target);
-                        throw exception;
                     }
                     return key;
                 } finally {
@@ -89,12 +80,8 @@ public class SpeciesImageStorage {
         }
     }
 
-    public Resource load(String key) {
-        Path path = resolve(key);
-        if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy ảnh");
-        }
-        return new FileSystemResource(path);
+    public StoredImage load(String key) {
+        return imageStore.read(key);
     }
 
     public String url(String key) {
@@ -102,23 +89,7 @@ public class SpeciesImageStorage {
     }
 
     public void delete(String key) {
-        if (key == null) return;
-        try {
-            Files.deleteIfExists(resolve(key));
-        } catch (IOException exception) {
-            org.slf4j.LoggerFactory.getLogger(getClass()).warn("Chưa dọn được ảnh loài không còn sử dụng");
-        }
-    }
-
-    private Path resolve(String key) {
-        if (key == null || !KEY.matcher(key).matches()) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy ảnh");
-        }
-        Path path = directory.resolve(key).normalize();
-        if (!path.getParent().equals(directory)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy ảnh");
-        }
-        return path;
+        imageStore.delete(key);
     }
 
     private ResponseStatusException invalidImage(String message) {

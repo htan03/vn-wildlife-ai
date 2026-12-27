@@ -1,5 +1,6 @@
 package org.vnwildlife.backend.unit.species;
 
+import org.vnwildlife.backend.media.FileImageStore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.web.MockMultipartFile;
@@ -18,19 +19,19 @@ class SpeciesImageStorageTests {
 
     @Test
     void acceptsJpegByContentAndGeneratesNameInsideOwnDirectory() throws Exception {
-        SpeciesImageStorage storage = new SpeciesImageStorage(directory.toString());
+        SpeciesImageStorage storage = new SpeciesImageStorage(new FileImageStore(directory.toString()));
         byte[] original = image("jpeg", 8, 8);
         String key = storage.store(new MockMultipartFile("file", "../../wrong-extension.png",
                 "application/octet-stream", original));
         assertTrue(key.matches("[0-9a-f-]{36}\\.jpg"));
         assertTrue(Files.exists(directory.resolve(key)));
-        assertNotNull(ImageIO.read(storage.load(key).getInputStream()));
+        assertNotNull(ImageIO.read(storage.load(key).content().getInputStream()));
         assertEquals("/media/species/" + key, storage.url(key));
     }
 
     @Test
     void stripsAppendedDataByReencoding() throws Exception {
-        SpeciesImageStorage storage = new SpeciesImageStorage(directory.toString());
+        SpeciesImageStorage storage = new SpeciesImageStorage(new FileImageStore(directory.toString()));
         byte[] original = image("png", 8, 8);
         ByteArrayOutputStream payload = new ByteArrayOutputStream();
         payload.write(original);
@@ -43,7 +44,7 @@ class SpeciesImageStorageTests {
 
     @Test
     void rejectsRealGifDisguisedAsPng() throws Exception {
-        SpeciesImageStorage storage = new SpeciesImageStorage(directory.toString());
+        SpeciesImageStorage storage = new SpeciesImageStorage(new FileImageStore(directory.toString()));
         var error = assertThrows(ResponseStatusException.class, () -> storage.store(
                 new MockMultipartFile("file", "fake.png", "image/png", image("gif", 8, 8))));
         assertEquals(400, error.getStatusCode().value());
@@ -52,7 +53,7 @@ class SpeciesImageStorageTests {
 
     @Test
     void rejectsExcessiveDimensionsBeforeDecoding() throws Exception {
-        SpeciesImageStorage storage = new SpeciesImageStorage(directory.toString());
+        SpeciesImageStorage storage = new SpeciesImageStorage(new FileImageStore(directory.toString()));
         var error = assertThrows(ResponseStatusException.class, () -> storage.store(
                 new MockMultipartFile("file", "large.png", "image/png", image("png", 10001, 1))));
         assertEquals(400, error.getStatusCode().value());
@@ -60,7 +61,7 @@ class SpeciesImageStorageTests {
 
     @Test
     void refusesPathsOutsideStorageAndMissingFiles() {
-        SpeciesImageStorage storage = new SpeciesImageStorage(directory.toString());
+        SpeciesImageStorage storage = new SpeciesImageStorage(new FileImageStore(directory.toString()));
         for (String key : new String[]{"../outside.png", "C:\\outside.png", "7341628a-51f3-4a18-8bc2-000000000001.png"}) {
             assertEquals(404, assertThrows(ResponseStatusException.class, () -> storage.load(key)).getStatusCode().value());
         }

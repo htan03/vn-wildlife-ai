@@ -20,9 +20,10 @@ public class SpeciesImageController {
         boolean admin = authentication != null && authentication.isAuthenticated()
                 && authentication.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
         // Không cache để ảnh của mục vừa ngừng hoạt động không tiếp tục được phục vụ từ cache HTTP.
+        var image = service.getCover(key, admin);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .contentType(key.endsWith(".png") ? MediaType.IMAGE_PNG : MediaType.IMAGE_JPEG)
+                .contentType(image.contentType())
                 .header("X-Content-Type-Options", "nosniff")
-                .body(service.getCover(key, admin));
+                .body(image.content());
     }
 }

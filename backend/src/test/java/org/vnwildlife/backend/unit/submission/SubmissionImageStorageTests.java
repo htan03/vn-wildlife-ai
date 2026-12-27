@@ -1,9 +1,11 @@
 package org.vnwildlife.backend.unit.submission;
 
+import org.vnwildlife.backend.media.FileImageStore;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import org.vnwildlife.backend.submission.service.SubmissionImageStorage;
@@ -23,7 +25,7 @@ class SubmissionImageStorageTests {
     @ParameterizedTest
     @ValueSource(ints = {1,2,3,4,5,6,7,8})
     void normalizesEveryExifOrientationAndStripsPngMetadata(int orientation) throws Exception {
-        var storage = new SubmissionImageStorage(directory.toString());
+        var storage = new SubmissionImageStorage(new FileImageStore(directory.toString()));
         BufferedImage source = new BufferedImage(3, 2, BufferedImage.TYPE_INT_RGB);
         for (int y = 0; y < 2; y++) for (int x = 0; x < 3; x++) source.setRGB(x, y, 0x100000 * (x + y * 3 + 1));
         ByteArrayOutputStream output = new ByteArrayOutputStream();
@@ -56,7 +58,7 @@ class SubmissionImageStorageTests {
 
     @Test
     void stripsJpegExifAndRetainsOriginalHashWhileRotating() throws Exception {
-        var storage = new SubmissionImageStorage(directory.toString());
+        var storage = new SubmissionImageStorage(new FileImageStore(directory.toString()));
         ByteArrayOutputStream base = new ByteArrayOutputStream();
         ImageIO.write(new BufferedImage(12, 6, BufferedImage.TYPE_INT_RGB), "jpeg", base);
         ByteArrayOutputStream exif = new ByteArrayOutputStream();
@@ -80,14 +82,18 @@ class SubmissionImageStorageTests {
         assertEquals(12, image.getHeight());
         String key = storage.store(prepared);
         assertTrue(key.matches("[0-9a-f-]{36}\\.jpg"));
-        try (var input = storage.load(key).getInputStream()) { assertArrayEquals(prepared.displayBytes(), input.readAllBytes()); }
+        var stored = storage.load(key);
+        assertEquals(MediaType.IMAGE_JPEG, stored.contentType());
+        try (var input = stored.content().getInputStream()) {
+            assertArrayEquals(prepared.displayBytes(), input.readAllBytes());
+        }
         storage.delete(key);
         assertFalse(Files.exists(directory.resolve(key)));
     }
 
     @Test
     void rejectsInvalidOversizedImagesAndTraversal() throws Exception {
-        var storage = new SubmissionImageStorage(directory.toString());
+        var storage = new SubmissionImageStorage(new FileImageStore(directory.toString()));
         assertEquals(400, assertThrows(ResponseStatusException.class,
                 () -> storage.prepare(new MockMultipartFile("image", new byte[]{1,2,3}))).getStatusCode().value());
         assertEquals(413, assertThrows(ResponseStatusException.class,
@@ -97,6 +103,17 @@ class SubmissionImageStorageTests {
         assertEquals(400, assertThrows(ResponseStatusException.class,
                 () -> storage.prepare(new MockMultipartFile("image", output.toByteArray()))).getStatusCode().value());
         assertEquals(404, assertThrows(ResponseStatusException.class, () -> storage.load("../outside.jpg")).getStatusCode().value());
+    }
+
+    @Test
+    void fileStoreDoesNotOverwriteExistingKey() throws IOException {
+        var store = new FileImageStore(directory.toString());
+        String key = UUID.randomUUID() + ".png";
+        byte[] original = {1, 2, 3};
+
+        store.write(key, original);
+        assertThrows(FileAlreadyExistsException.class, () -> store.write(key, new byte[]{4}));
+        assertArrayEquals(original, Files.readAllBytes(directory.resolve(key)));
     }
 
     private byte[] tiff(int orientation) {

@@ -2,6 +2,7 @@ package org.vnwildlife.backend.submission.controller;
 
 import jakarta.validation.Valid;
 import org.springframework.core.io.Resource;
+import org.vnwildlife.backend.media.ImageStore.StoredImage;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.*;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -56,9 +57,9 @@ public class SubmissionController {
 
     // Trả ảnh với header an toàn: không cho trình duyệt/proxy lưu cache (ảnh riêng tư),
     // nosniff để trình duyệt không đoán sai kiểu file.
-    static ResponseEntity<Resource> imageResponse(Resource image) {
-        return ResponseEntity.ok().contentType(image.getFilename().endsWith(".png") ? MediaType.IMAGE_PNG : MediaType.IMAGE_JPEG)
+    static ResponseEntity<Resource> imageResponse(StoredImage image) {
+        return ResponseEntity.ok().contentType(image.contentType())
                 .header(HttpHeaders.CACHE_CONTROL, "private, no-store")
-                .header("X-Content-Type-Options", "nosniff").body(image);
+                .header("X-Content-Type-Options", "nosniff").body(image.content());
     }
 }
