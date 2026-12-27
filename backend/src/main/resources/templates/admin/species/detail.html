@@ -10,7 +10,7 @@
       <main class="page-main" id="pageMain">
         <div th:replace="~{admin/species/fragments :: notices}"></div>
         <section class="page-heading species-heading">
-          <div><p class="eyebrow">DANH MỤC &amp; WIKI</p><h1 th:text="${species.displayName}">Tên động vật</h1>
+          <div><h1 th:text="${species.displayName}">Tên động vật</h1>
             <p th:text="${species.scientificName != null ? species.scientificName : 'Tên khoa học chưa chuẩn hóa'}"></p></div>
           <div class="species-actions">
             <a class="button species-button" th:href="@{/admin/species}">Về danh sách</a>

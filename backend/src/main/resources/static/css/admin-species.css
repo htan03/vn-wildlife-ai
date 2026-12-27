@@ -1,7 +1,7 @@
-/* Chỉ áp dụng cho module Động vật; giữ màu, font và layout admin hiện có. */
+/* Bố cục và biểu mẫu của danh mục động vật. */
 .species-page .species-heading { align-items: center; gap: 20px; }
 .species-page .species-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.species-page .species-button { min-height: 36px; padding: 8px 12px; font-size: 11px; border: 1px solid var(--line); }
+.species-page .species-button { min-height: 36px; padding: 8px 12px; font-size: 14px; border: 1px solid var(--line); }
 .species-page .species-button:not(.button-primary) { color: var(--green); background: var(--surface); }
 .species-page .species-button:hover:not(:disabled) { filter: brightness(.96); }
 .species-page .species-refresh { width: 36px; padding: 8px; }
@@ -14,11 +14,11 @@
 }
 .species-page input[readonly] { background: #eef1e6; color: var(--muted); }
 .species-page textarea { width: 100%; resize: vertical; line-height: 1.7; }
-.species-page label, .species-page legend { font-size: 12px; }
+.species-page label, .species-page legend { font-size: 14px; font-weight: 600; }
 .species-page input:focus-visible, .species-page select:focus-visible, .species-page textarea:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 .species-page .species-loading { margin: 0; padding: 14px 24px; color: var(--muted); }
 .species-page .species-table { min-width: 1050px; }
-.species-page .species-table td { font-size: 12px; }
+.species-page .species-table td { font-size: 14px; }
 .species-page .species-name { display: block; font-weight: 700; }
 .species-page .species-group { display: block; color: var(--muted); margin-top: 5px; font-size: 11px; }
 .species-page .species-scientific { display: block; color: var(--muted); font-style: italic; margin-top: 5px; }
@@ -26,8 +26,8 @@
 .species-page .species-thumb, .species-page .species-image-placeholder { width: 64px; height: 64px; object-fit: cover; border-radius: 5px; background: #edf1e6; }
 .species-page .species-image-placeholder { display: flex; align-items: center; justify-content: center; text-align: center; padding: 6px; color: var(--muted); font-size: 11px; }
 .species-page .species-table-actions { display: flex; flex-wrap: wrap; gap: 6px; min-width: 230px; }
-.species-page .species-table-actions .species-button { min-height: 30px; padding: 5px 8px; }
-.species-page .species-badge { display: inline-block; padding: 4px 8px; border: 1px solid #d0ddca; border-radius: 4px; background: #edf3e8; color: #365c3c; white-space: nowrap; font-size: 10px; }
+.species-page .species-table-actions .species-button { min-height: 36px; padding: 7px 10px; font-size: 13px; }
+.species-page .species-badge { display: inline-block; padding: 4px 8px; border: 1px solid #d0ddca; border-radius: 4px; background: #edf3e8; color: #365c3c; white-space: nowrap; font-size: 12px; }
 .species-page .species-badge-inactive { background: #faf0e9; border-color: #e4d0c3; color: #95563d; }
 .species-page .species-pagination { gap: 16px; flex-wrap: wrap; }
 .species-page .species-pagination select { padding: 5px 8px; }
@@ -36,19 +36,32 @@
 .species-page .species-alert, .species-page .species-notice { padding: 13px 16px; margin: 0 0 20px; border: 1px solid #ddc9bd; background: #fbf0e9; color: #844a35; border-radius: var(--radius); white-space: pre-line; overflow-wrap: anywhere; }
 .species-page .species-notice { background: #edf3e8; color: #365c3c; border-color: #d0ddca; }
 .species-page .species-form > fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
-.species-page .species-form-section { padding: 24px; margin-bottom: 20px; }
-.species-page .species-form-section h2, .species-page .species-dialog h2 { margin: 0 0 20px; font-family: var(--serif); font-size: 25px; font-weight: 400; }
+.species-page .species-section-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.species-page .species-section-nav a { padding: 7px 11px; border: 1px solid var(--line); border-radius: var(--button-radius); background: var(--surface); color: var(--green); font-size: 14px; font-weight: 600; }
+.species-page .species-section-nav a:hover { background: #edf3e8; }
+.species-page .species-form-section { padding: 24px; margin-bottom: 20px; scroll-margin-top: 96px; }
+.species-page .species-form-section h2, .species-page .species-dialog h2 { margin: 0 0 20px; font-size: 20px; font-weight: 650; }
 .species-page .species-grid, .species-page .species-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
 .species-page .species-field { display: grid; gap: 7px; align-content: start; min-width: 0; }
-.species-page .species-field small, .species-page .species-hint { color: var(--muted); font-size: 11px; line-height: 1.8; }
+.species-page .species-field small, .species-page .species-hint { color: var(--muted); font-size: 13px; line-height: 1.5; }
 .species-page .species-wide { grid-column: 1 / -1; }
 .species-page .species-hazards { border: 1px solid var(--line); padding: 14px; display: flex; gap: 18px; flex-wrap: wrap; }
 .species-page .species-hazards label { display: flex; gap: 5px; align-items: center; }
 .species-page .species-cover-editor { display: flex; align-items: center; gap: 20px; margin-bottom: 22px; flex-wrap: wrap; }
+.species-page .species-cover-editor ::file-selector-button {
+  padding: 5px 10px; border: 1px solid var(--line); border-radius: var(--button-radius);
+  background: var(--surface); color: var(--green); font: inherit;
+}
 .species-page .species-cover-preview { width: 110px; height: 110px; object-fit: cover; border-radius: 5px; }
-.species-page .species-form-actions { justify-content: flex-end; }
+.species-page .species-form-actions {
+  position: sticky; bottom: 0; z-index: 2; justify-content: flex-end;
+  padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--surface);
+}
+.species-page .species-form-actions .button { min-height: 44px; padding-inline: 16px; }
+.species-page .species-form :is(input, select, textarea, .ql-editor) { scroll-margin-bottom: 80px; }
 .species-page .ql-toolbar.ql-snow, .species-page .ql-container.ql-snow { border-color: var(--line); background: var(--surface); }
-.species-page .ql-editor { min-height: 240px; font: 14px/1.8 var(--sans); }
+.species-page .ql-editor { min-height: 240px; font: 15px/1.65 var(--sans); }
 .species-page .ql-container { margin-top: -7px; }
 .species-page .species-wiki { line-height: 1.9; overflow-wrap: anywhere; }
 .species-page .species-wiki h2 { margin-top: 24px; }

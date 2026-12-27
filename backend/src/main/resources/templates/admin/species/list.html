@@ -10,14 +10,12 @@
       <main class="page-main" id="pageMain">
         <div th:replace="~{admin/species/fragments :: notices}"></div>
         <section class="page-heading species-heading">
-          <div><p class="eyebrow">DANH MỤC &amp; WIKI</p><h1>Động vật</h1>
-            <p>Quản lý tên gọi, bài Wiki và thông tin đã được kiểm chứng.</p></div>
-          <a class="button button-primary species-button" th:href="@{/admin/species/new}">+ Thêm mục Wiki</a>
+          <div><h1>Danh mục động vật</h1></div>
+          <a class="button button-primary page-action" th:href="@{/admin/species/new}">+ Thêm mục Wiki</a>
         </section>
         <section class="panel">
           <div class="panel-heading">
-            <div><p class="section-number">ĐỘNG VẬT / DANH SÁCH</p><h2>Danh mục động vật</h2>
-              <p>Thông tin chưa có được giữ ở trạng thái chưa chuẩn hóa.</p></div>
+            <h2>Danh sách loài</h2>
             <span class="panel-count" th:text="${speciesPage.totalElements + ' mục'}">0 mục</span>
           </div>
           <!-- GET giữ bộ lọc trên URL: controller lấy dữ liệu và Thymeleaf render lại toàn bộ bảng. -->

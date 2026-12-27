@@ -9,7 +9,7 @@
     <div th:replace="~{fragments/admin-ui :: topbar}"></div>
     <main class="page-main" id="pageMain">
       <section class="page-heading">
-        <div><p class="eyebrow">ĐÓNG GÓP / CHI TIẾT</p><h1 th:text="${item.submission.predictedSpeciesName}">Chi tiết đóng góp</h1>
+        <div><h1 th:text="${item.submission.predictedSpeciesName}">Chi tiết đóng góp</h1>
           <!-- Đã duyệt thì hiện loài admin xác nhận; còn lại nhắc đây chỉ là dự đoán của AI. -->
           <p th:text="${item.submission.confirmedSpeciesName != null
                 ? 'Loài được xác nhận: ' + item.submission.confirmedSpeciesName
@@ -66,7 +66,7 @@
                server vẫn tự kiểm tra lại (E401). reasonDraft giữ lại chữ đã gõ khi bị báo lỗi. -->
           <form method="post" th:action="@{/admin/submissions/{id}/reject(id=${item.submission.id})}">
             <h3>Từ chối</h3>
-            <label for="reason">Lý do (5–500 ký tự, người gửi sẽ đọc được)</label>
+            <label for="reason">Lý do</label>
             <textarea id="reason" name="reason" rows="4" minlength="5" maxlength="500" required
                       th:text="${reasonDraft}"></textarea>
             <button class="button submission-button submission-button-danger" type="submit">Từ chối đóng góp</button>

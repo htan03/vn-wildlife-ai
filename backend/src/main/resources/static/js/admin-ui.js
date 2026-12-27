@@ -65,6 +65,20 @@
     closeMenu();
     opener?.focus();
   }));
+  $$('.main-nav a[aria-current="page"], .submission-tabs a[aria-current="page"]').forEach(link => link.addEventListener('click', event => {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const target = new URL(link.href);
+    const current = new URL(window.location.href);
+    const sameDefaultTab = link.closest('.submission-tabs') && target.pathname === current.pathname
+      && target.search === '?status=PENDING_REVIEW' && !current.search && !current.hash;
+    if (target.href !== current.href && !sameDefaultTab) return;
+
+    event.preventDefault();
+    if (sidebar?.classList.contains('is-open')) {
+      closeMenu();
+      opener?.focus();
+    }
+  }));
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && sidebar?.classList.contains('is-open')) {
       closeMenu();

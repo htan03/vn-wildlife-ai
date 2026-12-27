@@ -19,7 +19,6 @@
           </svg>
         </button>
       </div>
-      <div class="sidebar-label">KHÔNG GIAN QUẢN TRỊ</div>
       <nav class="main-nav">
         <a class="nav-link" th:href="@{/admin/dashboard}" href="/admin/dashboard" th:classappend="${activePage == 'dashboard'} ? 'is-active' : ''" th:attr="aria-current=${activePage == 'dashboard' ? 'page' : null}">
           <svg class="icon " viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -63,15 +62,6 @@
           <span>Bản đồ nội bộ</span>
         </a>
       </nav>
-      <div class="sidebar-note">
-        <svg class="icon " viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z"></path>
-          <path d="m8 12 3 3 5-6"></path>
-        </svg>
-        <p>Giữ riêng vị trí.<br>
-          <strong>Bảo vệ điều quý giá.</strong>
-        </p>
-      </div>
       <div class="sidebar-bottom">
         <span class="role-dot"></span> Quyền quản trị viên <span class="role-tag">ADMIN</span>
       </div>
@@ -88,12 +78,6 @@
         </span>
       </div>
       <div class="topbar-end">
-        <span class="workspace-tag">
-          <svg class="icon " viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="5" y="10" width="14" height="11" rx="2"></rect>
-            <path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"></path>
-          </svg> Không gian nội bộ</span>
-        <span class="topbar-divider"></span>
         <details class="profile-menu">
           <summary aria-label="Mở tài khoản quản trị">
             <span class="avatar">AD</span>
@@ -117,7 +101,6 @@
     </header>
     <footer class="site-footer" th:fragment="footer">
       <span>VN Wildlife <span class="footer-dot">·</span> Nhật ký sinh thái Việt Nam</span>
-      <span>Ghi nhận có trách nhiệm.</span>
     </footer>
   </body>
 </html>

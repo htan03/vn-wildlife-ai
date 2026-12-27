@@ -22,11 +22,9 @@
       <main class="page-main" id="pageMain">
         <section class="page-heading users-heading">
           <div>
-            <p class="eyebrow">QUẢN LÝ TÀI KHOẢN</p>
             <h1>Người dùng</h1>
-            <p>Theo dõi tài khoản và quản lý quyền truy cập.</p>
           </div>
-          <button class="button button-primary users-primary" type="button" data-create-user>+ Thêm người dùng</button>
+          <button class="button button-primary page-action" type="button" data-create-user>+ Thêm người dùng</button>
         </section>
         <noscript><p class="users-alert">Vui lòng bật JavaScript để quản lý người dùng.</p></noscript>
         <div class="users-alert" role="alert" data-users-error hidden>
@@ -37,9 +35,7 @@
         <section class="panel" aria-labelledby="usersHeading">
           <div class="panel-heading">
             <div>
-              <p class="section-number">TÀI KHOẢN / DANH SÁCH</p>
               <h2 id="usersHeading">Danh sách người dùng</h2>
-              <p>Xem thông tin, cập nhật hoặc khóa quyền truy cập.</p>
             </div>
             <span class="panel-count" data-users-total>Đang tải…</span>
           </div>
@@ -111,10 +107,9 @@
 
     <dialog class="users-dialog" id="userEditor" aria-labelledby="userEditorTitle">
       <div class="dialog-top">
-        <p class="eyebrow">QUẢN LÝ TÀI KHOẢN</p>
+        <h2 id="userEditorTitle">Thêm người dùng</h2>
         <button class="icon-button" type="button" data-close-dialog aria-label="Đóng form người dùng">×</button>
       </div>
-      <h2 id="userEditorTitle">Thêm người dùng</h2>
       <p class="users-dialog-intro" data-editor-description></p>
       <form class="users-form" data-user-form>
         <div class="field">
@@ -128,7 +123,7 @@
         <div class="field" data-password-field>
           <label for="userPassword">Mật khẩu <span aria-hidden="true">*</span></label>
           <input id="userPassword" name="password" type="password" minlength="8" maxlength="72" autocomplete="new-password" aria-describedby="userPasswordHint">
-          <small id="userPasswordHint">Từ 8 ký tự, tối đa 72 byte UTF-8.</small>
+          <small id="userPasswordHint">Tối thiểu 8 ký tự.</small>
         </div>
         <p class="users-form-error" role="alert" data-editor-error hidden></p>
         <div class="users-dialog-actions">
@@ -140,10 +135,9 @@
 
     <dialog class="users-dialog" id="userDetails" aria-labelledby="userDetailsTitle">
       <div class="dialog-top">
-        <p class="eyebrow">THÔNG TIN TÀI KHOẢN</p>
+        <h2 id="userDetailsTitle">Chi tiết người dùng</h2>
         <button class="icon-button" type="button" data-close-dialog aria-label="Đóng chi tiết người dùng">×</button>
       </div>
-      <h2 id="userDetailsTitle">Chi tiết người dùng</h2>
       <img class="users-avatar users-detail-avatar" data-detail-avatar
            th:src="@{/images/default-avatar.svg}" src="/images/default-avatar.svg" alt="Ảnh đại diện">
       <dl class="users-detail-grid">
@@ -162,10 +156,9 @@
 
     <dialog class="users-dialog users-confirm-dialog" id="userStatusConfirm" aria-labelledby="userStatusTitle" aria-describedby="userStatusDescription">
       <div class="dialog-top">
-        <p class="eyebrow">XÁC NHẬN THAO TÁC</p>
+        <h2 id="userStatusTitle">Khóa tài khoản</h2>
         <button class="icon-button" type="button" data-close-dialog aria-label="Đóng xác nhận">×</button>
       </div>
-      <h2 id="userStatusTitle">Khóa tài khoản</h2>
       <p class="users-dialog-intro" id="userStatusDescription"></p>
       <p class="users-form-error" role="alert" data-status-error hidden></p>
       <div class="users-dialog-actions">
