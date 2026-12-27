@@ -19,7 +19,7 @@ public record NotificationResponse(
         Instant createdAt,           // giờ
         UUID submissionId,           // nút mở chi tiết đóng góp (REJECTED)
         UUID diaryEntryId,           // nút mở mục nhật ký, app gọi GET /api/me/diary/{id}; chỉ có khi APPROVED, còn lại null
-        String message,              // câu ghép sẵn ví dụ "Loài được xác nhận: Rắn lục đuôi đỏ." hoặc "Lý do: Ảnh quá mờ…".
+        String message,              // câu ghép sẵn ví dụ "Quản trị viên xác nhận loài: Rắn lục đuôi đỏ." hoặc "Lý do: Ảnh quá mờ…".
         String confirmedSpeciesName, // chỉ có khi APPROVED, còn lại null
         String rejectionReason       // chỉ có khi REJECTED, còn lại null
 ) {
@@ -36,7 +36,7 @@ public record NotificationResponse(
         String message;
         if (n.getType() == NotificationType.APPROVED){
             speciesName = s.getConfirmedSpecies().getDisplayName();
-            message = "Loài được xác nhận: " + speciesName + ".";
+            message = "Quản trị viên xác nhận loài: " + speciesName + ".";
         } else {
             reason = s.getRejectionReason();
             message = "Lý do: " + reason;

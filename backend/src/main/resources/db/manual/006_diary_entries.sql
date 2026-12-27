@@ -19,4 +19,5 @@ FROM public.submissions s
 WHERE s.status = 'APPROVED' AND s.confirmed_species_id IS NOT NULL
     ON CONFLICT (submission_id) DO NOTHING;
 
+SELECT * FROM diary_entries;
 COMMIT;

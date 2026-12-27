@@ -67,6 +67,9 @@ class BackendApplicationTests {
     // Cho hai bản đồ.
     @MockitoBean
     private org.vnwildlife.backend.map.service.MapService mapService;
+    // Cho phiên refresh token.
+    @MockitoBean
+    private org.vnwildlife.backend.auth.service.RefreshSessionService refreshSessionService;
 
     private MockMvc mvc;
     private User currentUser;

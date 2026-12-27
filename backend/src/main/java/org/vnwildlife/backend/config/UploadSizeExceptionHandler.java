@@ -20,6 +20,15 @@ public class UploadSizeExceptionHandler {
             throw exception;
         }
         return ProblemDetail.forStatusAndDetail(HttpStatus.PAYLOAD_TOO_LARGE,
-                "Ảnh tối đa 5 MB, toàn bộ lần gửi tối đa 6 MB");
+                messageFor(request.getRequestURI().substring(request.getContextPath().length())));
+    }
+
+    // Lúc này chưa có controller, chỉ biết đường dẫn, nên chọn câu thông báo theo đường dẫn (SRS, Phụ lục A.1).
+    private String messageFor(String path) {
+        return switch (path) {
+            case "/api/me/avatar" -> "Ảnh tối đa 5 MB, kể cả sau xử lý metadata";       // E113
+            case "/api/submissions" -> "Ảnh tối đa 5 MB, toàn bộ request tối đa 6 MB";  // E306
+            default -> "Ảnh không được vượt quá 5 MB";                                  // E508: ảnh bìa loài
+        };
     }
 }

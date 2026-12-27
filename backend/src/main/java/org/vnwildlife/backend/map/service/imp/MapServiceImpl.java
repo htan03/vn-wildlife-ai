@@ -63,9 +63,10 @@ public class MapServiceImpl implements MapService {
     @Override
     @Transactional(readOnly = true)
     public MapDensityResponse getDensity() {
-        // Việc 1: lấy ghi nhận đã duyệt có vị trí, bỏ loài nhạy cảm, rồi đếm theo ô
+        // Việc 1: lấy ghi nhận đã duyệt có vị trí, bỏ loài nhạy cảm và loài đã ẩn, rồi đếm theo ô
         Map<GridCell, Long> counts = locationRepository.findBySubmission_Status(SubmissionStatus.APPROVED)
                 .stream()
+                .filter(location -> location.getSubmission().getConfirmedSpecies().isActive())
                 .filter(location -> !location.getSubmission().getConfirmedSpecies().isSensitive())
                 .collect(Collectors.groupingBy(GridCell::of, Collectors.counting()));
 

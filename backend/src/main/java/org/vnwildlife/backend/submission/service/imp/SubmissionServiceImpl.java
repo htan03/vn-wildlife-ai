@@ -252,12 +252,12 @@ public class SubmissionServiceImpl implements SubmissionService {
     }
 
     // Thứ tự theo tab:
-    // - Chờ xem xét: gửi trước đứng trước (ai gửi trước được xử lý trước, không ai bị bỏ quên ở cuối).
+    // - Chờ xem xét: mới gửi đứng trước (REQ-17), giống API hàng chờ.
     // - Đã duyệt / Đã từ chối: vừa quyết định đứng trước (admin thường tra lại các quyết định gần đây).
     // id là tiêu chí phụ để thứ tự luôn cố định khi hai dòng trùng thời điểm (phân trang không lặp/mất dòng).
     private Sort orderFor(SubmissionStatus status) {
         return status == SubmissionStatus.PENDING_REVIEW
-                ? Sort.by(Sort.Direction.ASC, "submittedAt", "id")
+                ? Sort.by(Sort.Direction.DESC, "submittedAt", "id")
                 : Sort.by(Sort.Direction.DESC, "reviewedAt", "id");
     }
 
@@ -436,16 +436,16 @@ public class SubmissionServiceImpl implements SubmissionService {
 
     // E401: lý do từ chối sai độ dài
     private ResponseStatusException invalidReason() {
-        return badRequest("Lý do từ chối phải từ 5 đến 500 ký tự");
+        return badRequest("Vui lòng nhập lý do từ chối (5 đến 500 ký tự)");
     }
 
     // E402: loài xác nhận không tồn tại hoặc đã bị ẩn
     private ResponseStatusException invalidSpecies() {
-        return badRequest("Loài xác nhận không hợp lệ hoặc đã bị ẩn");
+        return badRequest("Loài xác nhận không hợp lệ");
     }
 
     // E403: đóng góp đã có quyết định khác
     private ResponseStatusException alreadyDecided() {
-        return new ResponseStatusException(HttpStatus.CONFLICT, "Đóng góp đã được xử lý với quyết định khác");
+        return new ResponseStatusException(HttpStatus.CONFLICT, "Đóng góp đã được xử lý; vui lòng tải lại");
     }
 }
