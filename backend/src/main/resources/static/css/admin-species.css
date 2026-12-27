@@ -19,6 +19,12 @@
 .species-page .species-loading { margin: 0; padding: 14px 24px; color: var(--muted); }
 .species-page .species-table { min-width: 1050px; }
 .species-page .species-table td { font-size: 14px; }
+.species-page .species-table :is(.species-name, .species-scientific) {
+  max-inline-size: 32ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .species-page .species-name { display: block; font-weight: 700; }
 .species-page .species-group { display: block; color: var(--muted); margin-top: 5px; font-size: 11px; }
 .species-page .species-scientific { display: block; color: var(--muted); font-style: italic; margin-top: 5px; }
@@ -67,6 +73,15 @@
 .species-page .species-wiki h2 { margin-top: 24px; }
 .species-page .species-wiki blockquote { border-left: 3px solid var(--green); padding-left: 16px; margin-left: 0; }
 .species-page .species-wiki a, .species-page .species-detail-grid a { color: var(--green); text-decoration: underline; }
+.species-page .species-detail-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+}
+.species-page .species-detail-heading > div:first-child,
+.species-page[data-species-page="detail"] .species-plain {
+  overflow-wrap: anywhere;
+}
 .species-page .species-detail-intro { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 26px; }
 .species-page .species-detail-cover { width: 220px; height: 220px; object-fit: cover; border-radius: 6px; }
 .species-page .species-detail-grid { margin: 0; }
@@ -80,6 +95,7 @@
 .species-page .species-dialog p { overflow-wrap: anywhere; line-height: 1.8; }
 .species-page .species-dialog .species-actions { justify-content: flex-end; }
 @media (max-width: 720px) {
+  .species-page .species-detail-heading { grid-template-columns: minmax(0, 1fr); }
   .species-page .species-heading { flex-wrap: wrap; align-items: flex-start; }
   .species-page .species-grid, .species-page .species-detail-grid, .species-page .species-detail-intro { grid-template-columns: 1fr; }
   .species-page .species-form-section { padding: 18px; }

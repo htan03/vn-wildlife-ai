@@ -48,9 +48,9 @@
                   <td><img th:if="${item.coverImageUrl != null}" th:src="@{${item.coverImageUrl}}"
                            th:alt="${item.displayName}" class="species-thumb" loading="lazy" data-list-cover>
                     <div th:if="${item.coverImageUrl == null}" class="species-image-placeholder">Chưa có ảnh</div></td>
-                  <td><span class="species-name" th:text="${item.displayName}"></span>
+                  <td><span class="species-name" th:title="${item.displayName}" th:text="${item.displayName}"></span>
                     <span class="species-group" th:text="${item.animalGroup.label}"></span>
-                    <span class="species-scientific" th:if="${item.scientificName != null}" th:text="${item.scientificName}"></span></td>
+                    <span class="species-scientific" th:title="${item.scientificName}" th:if="${item.scientificName != null}" th:text="${item.scientificName}"></span></td>
                   <td class="species-code" th:text="${item.modelClassCode != null ? item.modelClassCode : 'Chưa hỗ trợ'}"></td>
                   <td th:text="${item.conservationStatus.name() == 'UNKNOWN' ? 'Chưa chuẩn hóa' : item.conservationStatus}"></td>
                   <td><span class="species-badge" th:classappend="${!item.active ? 'species-badge-inactive' : ''}"
