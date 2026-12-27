@@ -1,0 +1,5 @@
+# Thư viện và kết quả chạy: tự tạo lại được, không đưa lên Git
+node_modules/
+test-results/
+playwright-report*/
+*.zip
