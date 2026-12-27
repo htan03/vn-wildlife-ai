@@ -34,3 +34,8 @@ build/
 
 # Ảnh động vật được tải lên khi ứng dụng chạy
 /uploads/
+
+# Biến môi trường
+.env
+.env.*
+!.env.example
