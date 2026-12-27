@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{base}}/api/species"
+method: GET
+auth:
+  type: noauth
+scripts:
+- type: afterResponse
+  code: |-
+    pm.test("Trả 200", () => pm.response.to.have.status(200));
+    const j = pm.response.json();
+    pm.test("Mặc định 20 loài một trang", () => pm.expect(j.size).to.eql(20));
+    pm.test("Có dữ liệu", () => pm.expect(j.totalElements > 0).to.eql(true));
+  language: text/javascript
+order: 1000

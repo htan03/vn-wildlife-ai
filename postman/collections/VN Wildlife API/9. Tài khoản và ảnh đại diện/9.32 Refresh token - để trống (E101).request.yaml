@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{base}}/api/auth/refresh"
+method: POST
+body:
+  type: json
+  content: |-
+    {
+      "refreshToken": ""
+    }
+auth:
+  type: noauth
+scripts:
+- type: afterResponse
+  code: |-
+    pm.test("Trả 400", () => pm.response.to.have.status(400));
+    pm.test("Đúng thông báo", () => pm.expect(pm.response.text()).to.include("Dữ liệu đăng nhập không hợp lệ"));
+    pm.test("Đúng thông báo", () => pm.expect(pm.response.text()).to.include("refreshToken"));
+  language: text/javascript
+order: 32000

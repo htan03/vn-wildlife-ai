@@ -1,0 +1,27 @@
+$kind: http-request
+url: "{{base}}/api/admin/species"
+method: POST
+body:
+  type: json
+  content: |-
+    {
+      "displayName": "Loài thử Postman {{$timestamp}}",
+      "animalGroup": "BIRD",
+      "conservationStatus": "LC",
+      "descriptionHtml": "<p>Mô tả</p><script>alert(1)</script>"
+    }
+auth:
+  type: noauth
+scripts:
+- type: beforeRequest
+  code: 'pm.request.headers.upsert({ key: "X-CSRF-TOKEN", value: pm.environment.get("csrf") });'
+  language: text/javascript
+- type: afterResponse
+  code: |-
+    pm.test("Trả 201", () => pm.response.to.have.status(201));
+    const j = pm.response.json();
+    pm.environment.set("newSpeciesId", j.id);
+    pm.test("Không còn thẻ script", () => pm.expect(j.descriptionHtml).to.not.include("script"));
+    pm.test("Vị trí mặc định chỉ admin xem", () => pm.expect(j.locationVisibility).to.eql("ADMIN_ONLY"));
+  language: text/javascript
+order: 4000

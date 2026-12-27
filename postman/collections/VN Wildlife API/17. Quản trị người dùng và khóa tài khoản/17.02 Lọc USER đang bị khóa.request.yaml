@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{base}}/api/admin/users?role=USER&status=BLOCKED"
+method: GET
+queryParams:
+  role: USER
+  status: BLOCKED
+auth:
+  type: noauth
+scripts:
+- type: afterResponse
+  code: |-
+    pm.test("Trả 200", () => pm.response.to.have.status(200));
+    pm.test("Đúng bộ lọc", () => pm.expect(pm.response.json().content.every(x => x.role === "USER" && x.status === "BLOCKED")).to.eql(true));
+  language: text/javascript
+order: 2000

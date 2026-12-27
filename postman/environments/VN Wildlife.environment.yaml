@@ -1,0 +1,78 @@
+name: VN Wildlife
+values:
+  - key: base
+    value: 'http://127.0.0.1:8080'
+  - key: token
+    value: ''
+  - key: token2
+    value: ''
+  - key: subId
+    value: ''
+  - key: cid
+    value: ''
+  - key: emailA
+    value: ''
+  - key: tokenA
+    value: ''
+  - key: userAId
+    value: ''
+  - key: tokenB
+    value: ''
+  - key: socId
+    value: ''
+  - key: teteId
+    value: ''
+  - key: densityBefore
+    value: ''
+  - key: csrf
+    value: ''
+  - key: coverUrl
+    value: ''
+  - key: refreshOld
+    value: ''
+  - key: refreshNew
+    value: ''
+  - key: refreshExp
+    value: ''
+  - key: tokenR
+    value: ''
+  - key: emailC
+    value: ''
+  - key: userCId
+    value: ''
+  - key: refreshC
+    value: ''
+  - key: tokenC
+    value: ''
+  - key: longKeyword
+    value: ''
+  - key: cid1
+    value: ''
+  - key: sub1
+    value: ''
+  - key: sub2
+    value: ''
+  - key: sub3
+    value: ''
+  - key: sub4
+    value: ''
+  - key: lastPage
+    value: ''
+  - key: notiId
+    value: ''
+  - key: diaryId
+    value: ''
+  - key: diaryImage
+    value: ''
+  - key: otherId
+    value: ''
+  - key: subC
+    value: ''
+  - key: regionsTotal
+    value: ''
+  - key: socTotal
+    value: ''
+  - key: newSpeciesId
+    value: ''
+  - key: adminId
+    value: ''

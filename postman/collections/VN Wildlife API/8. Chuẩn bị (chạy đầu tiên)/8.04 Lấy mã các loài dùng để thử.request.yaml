@@ -1,0 +1,16 @@
+$kind: http-request
+url: "{{base}}/api/species/recognition-catalog"
+method: GET
+auth:
+  type: noauth
+scripts:
+- type: afterResponse
+  code: |-
+    pm.test("Trả 200", () => pm.response.to.have.status(200));
+    const j = pm.response.json();
+    const find = code => j.find(x => x.modelClassCode === code);
+    pm.test("Có Sóc bụng đỏ và Tê tê Java", () => pm.expect(!!find("Soc_Bung_Do") && !!find("Te_Te_Java")).to.eql(true));
+    pm.environment.set("socId", find("Soc_Bung_Do").id);
+    pm.environment.set("teteId", find("Te_Te_Java").id);
+  language: text/javascript
+order: 4000

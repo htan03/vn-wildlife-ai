@@ -1,0 +1,9 @@
+$kind: http-request
+name: "Request A: danh sách thông báo (mong đợi 200)"
+url: "{{base}}/api/me/notifications"
+method: GET
+auth:
+  type: inherit
+  credentials:
+    id: collection-f0DcA8Bed9BD844f7C8BE63A-bearer
+order: 1000

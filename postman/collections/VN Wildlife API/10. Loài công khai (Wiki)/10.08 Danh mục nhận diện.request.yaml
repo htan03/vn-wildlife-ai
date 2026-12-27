@@ -1,0 +1,12 @@
+$kind: http-request
+url: "{{base}}/api/species/recognition-catalog"
+method: GET
+auth:
+  type: noauth
+scripts:
+- type: afterResponse
+  code: |-
+    pm.test("Trả 200", () => pm.response.to.have.status(200));
+    pm.test("Loài nào cũng có mã lớp mô hình", () => pm.expect(pm.response.json().every(x => !!x.modelClassCode)).to.eql(true));
+  language: text/javascript
+order: 8000

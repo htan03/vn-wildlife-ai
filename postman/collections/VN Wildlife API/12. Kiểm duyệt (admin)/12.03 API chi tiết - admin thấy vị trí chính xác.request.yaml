@@ -1,0 +1,12 @@
+$kind: http-request
+url: "{{base}}/api/admin/submissions/{{sub1}}"
+method: GET
+auth:
+  type: noauth
+scripts:
+- type: afterResponse
+  code: |-
+    pm.test("Trả 200", () => pm.response.to.have.status(200));
+    pm.test("Vĩ độ chính xác", () => pm.expect(pm.response.json().location.latitude).to.eql(10.762));
+  language: text/javascript
+order: 3000

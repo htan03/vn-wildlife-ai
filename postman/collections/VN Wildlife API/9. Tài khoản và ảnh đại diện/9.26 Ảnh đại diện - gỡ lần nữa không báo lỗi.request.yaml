@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{base}}/api/me/avatar"
+method: DELETE
+auth:
+  type: bearer
+  credentials:
+    token: "{{tokenA}}"
+scripts:
+- type: afterResponse
+  code: |-
+    pm.test("Trả 200", () => pm.response.to.have.status(200));
+    pm.test("Vẫn không có ảnh", () => pm.expect(pm.response.json().avatarUrl).to.eql(null));
+  language: text/javascript
+order: 26000

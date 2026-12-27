@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{base}}/api/admin/map/observations"
+method: GET
+auth:
+  type: noauth
+scripts:
+- type: afterResponse
+  code: |-
+    pm.test("Trả 200", () => pm.response.to.have.status(200));
+    const ids = pm.response.json().map(x => x.submissionId);
+    const has = name => ids.includes(pm.environment.get(name));
+    pm.test("Có đóng góp 1 và 3 (kể cả loài nhạy cảm)", () => pm.expect(has("sub1") && has("sub3")).to.eql(true));
+    pm.test("Không có đóng góp bị từ chối", () => pm.expect(has("sub2") || has("sub4")).to.eql(false));
+  language: text/javascript
+order: 3000

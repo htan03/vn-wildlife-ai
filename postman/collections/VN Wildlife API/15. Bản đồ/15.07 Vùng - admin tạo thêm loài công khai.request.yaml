@@ -1,0 +1,27 @@
+$kind: http-request
+url: "{{base}}/api/admin/species"
+method: POST
+body:
+  type: json
+  content: |-
+    {
+      "displayName": "Loài thử bản đồ {{$timestamp}}",
+      "animalGroup": "BIRD",
+      "conservationStatus": "LC",
+      "locationVisibility": "PUBLIC"
+    }
+auth:
+  type: noauth
+scripts:
+- type: beforeRequest
+  code: |-
+    pm.request.headers.upsert({ key: "X-CSRF-TOKEN", value: pm.environment.get("csrf") });
+  language: text/javascript
+- type: afterResponse
+  code: |-
+    pm.test("Trả 201", () => pm.response.to.have.status(201));
+    const j = pm.response.json();
+    pm.environment.set("otherId", j.id);
+    pm.test("Vị trí được công khai", () => pm.expect(j.locationVisibility).to.eql("PUBLIC"));
+  language: text/javascript
+order: 7000

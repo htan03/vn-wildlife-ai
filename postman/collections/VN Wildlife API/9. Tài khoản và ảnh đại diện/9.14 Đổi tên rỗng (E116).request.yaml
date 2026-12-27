@@ -1,0 +1,18 @@
+$kind: http-request
+url: "{{base}}/api/me"
+method: PATCH
+body:
+  type: json
+  content: |-
+    {
+      "displayName": "   "
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{tokenA}}"
+scripts:
+- type: afterResponse
+  code: pm.test("Trả 400", () => pm.response.to.have.status(400));
+  language: text/javascript
+order: 14000

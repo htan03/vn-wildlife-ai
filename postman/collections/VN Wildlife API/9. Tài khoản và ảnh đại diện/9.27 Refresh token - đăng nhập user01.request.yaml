@@ -1,0 +1,22 @@
+$kind: http-request
+url: "{{base}}/api/auth/login"
+method: POST
+body:
+  type: json
+  content: |-
+    {
+      "email": "user01@vnwildlife.test",
+      "password": "User01@123"
+    }
+auth:
+  type: noauth
+scripts:
+- type: afterResponse
+  code: |-
+    pm.test("Trả 200", () => pm.response.to.have.status(200));
+    const j = pm.response.json();
+    pm.environment.set("refreshOld", j.refreshToken);
+    pm.environment.set("refreshNew", j.refreshToken);
+    pm.environment.set("refreshExp", j.refreshExpiresAt);
+  language: text/javascript
+order: 27000

@@ -1,0 +1,3 @@
+# Ảnh sinh ra khi chạy test và bản sao lưu: không đưa lên Git
+uploads-test/
+*.zip

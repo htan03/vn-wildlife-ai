@@ -1,0 +1,25 @@
+$kind: http-request
+url: "{{base}}/admin/logout"
+method: POST
+body:
+  type: formdata
+  content:
+  - type: text
+    key: _csrf
+    value: "{{csrf}}"
+auth:
+  type: noauth
+scripts:
+- type: beforeRequest
+  code: |-
+    // Giả làm trình duyệt để trang web chuyển hướng thay vì trả 401 JSON
+    pm.request.headers.upsert({ key: "Accept", value: "text/html" });
+  language: text/javascript
+- type: afterResponse
+  code: |-
+    pm.test("Trả 200", () => pm.response.to.have.status(200));
+    const m = pm.response.text().match(/name="_csrf"[^>]*value="([^"]+)"/);
+    if (m) pm.environment.set("csrf", m[1]);
+    pm.test("Có nội dung: Bạn đã đăng xuất an toàn", () => pm.expect(pm.response.text()).to.include("Bạn đã đăng xuất an toàn"));
+  language: text/javascript
+order: 7000

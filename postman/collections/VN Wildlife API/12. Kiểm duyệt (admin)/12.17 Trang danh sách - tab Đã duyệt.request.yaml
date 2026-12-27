@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{base}}/admin/submissions?status=APPROVED"
+method: GET
+queryParams:
+  status: APPROVED
+auth:
+  type: noauth
+scripts:
+- type: beforeRequest
+  code: |-
+    // Giả làm trình duyệt để trang web chuyển hướng thay vì trả 401 JSON
+    pm.request.headers.upsert({ key: "Accept", value: "text/html" });
+  language: text/javascript
+- type: afterResponse
+  code: |-
+    pm.test("Trả 200", () => pm.response.to.have.status(200));
+    pm.test("Có đóng góp 1", () => pm.expect(pm.response.text()).to.include(pm.environment.get("sub1")));
+  language: text/javascript
+order: 17000

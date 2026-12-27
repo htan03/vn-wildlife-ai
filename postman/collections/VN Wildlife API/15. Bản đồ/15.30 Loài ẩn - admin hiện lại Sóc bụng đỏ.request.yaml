@@ -1,0 +1,22 @@
+$kind: http-request
+url: "{{base}}/api/admin/species/{{socId}}/active"
+method: PATCH
+body:
+  type: json
+  content: |-
+    {
+      "active": true
+    }
+auth:
+  type: noauth
+scripts:
+- type: beforeRequest
+  code: |-
+    pm.request.headers.upsert({ key: "X-CSRF-TOKEN", value: pm.environment.get("csrf") });
+  language: text/javascript
+- type: afterResponse
+  code: |-
+    pm.test("Trả 200", () => pm.response.to.have.status(200));
+    pm.test("Đang hiển thị", () => pm.expect(pm.response.json().active).to.eql(true));
+  language: text/javascript
+order: 30000

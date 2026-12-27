@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{base}}/api/admin/users?keyword=admin@vnwildlife.test"
+method: GET
+queryParams:
+  keyword: admin@vnwildlife.test
+auth:
+  type: noauth
+scripts:
+- type: afterResponse
+  code: |-
+    pm.test("Trả 200", () => pm.response.to.have.status(200));
+    pm.environment.set("adminId", pm.response.json().content.find(x => x.email === "admin@vnwildlife.test").id);
+  language: text/javascript
+order: 1000

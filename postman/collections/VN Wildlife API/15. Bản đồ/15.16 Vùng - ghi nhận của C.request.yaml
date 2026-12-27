@@ -1,0 +1,18 @@
+$kind: http-request
+url: "{{base}}/api/map/regions?mine=true"
+method: GET
+queryParams:
+  mine: 'true'
+auth:
+  type: bearer
+  credentials:
+    token: "{{tokenC}}"
+scripts:
+- type: afterResponse
+  code: |-
+    pm.test("Trả 200", () => pm.response.to.have.status(200));
+    const j = pm.response.json();
+    pm.test("Chỉ có 1 lượt của C", () => pm.expect(j.summary.count).to.eql(1));
+    pm.test("Đúng loài đã duyệt cho C", () => pm.expect(j.summary.species[0].speciesId).to.eql(pm.environment.get("otherId")));
+  language: text/javascript
+order: 16000

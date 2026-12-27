@@ -1,0 +1,18 @@
+$kind: http-request
+url: "{{base}}/api/auth/refresh"
+method: POST
+body:
+  type: json
+  content: |-
+    {
+      "refreshToken": "{{refreshC}}"
+    }
+auth:
+  type: noauth
+scripts:
+- type: afterResponse
+  code: |-
+    pm.test("Trả 401", () => pm.response.to.have.status(401));
+    pm.test("Đúng thông báo", () => pm.expect(pm.response.text()).to.include("Phiên làm mới không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại."));
+  language: text/javascript
+order: 39000

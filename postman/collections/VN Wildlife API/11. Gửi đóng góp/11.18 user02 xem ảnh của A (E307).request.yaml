@@ -1,0 +1,12 @@
+$kind: http-request
+url: "{{base}}/api/me/submissions/{{sub1}}/image"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{tokenB}}"
+scripts:
+- type: afterResponse
+  code: pm.test("Trả 404", () => pm.response.to.have.status(404));
+  language: text/javascript
+order: 18000

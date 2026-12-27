@@ -1,0 +1,21 @@
+$kind: http-request
+url: "{{base}}/api/me/notifications"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{tokenA}}"
+scripts:
+- type: afterResponse
+  code: |-
+    pm.test("Trả 200", () => pm.response.to.have.status(200));
+    const j = pm.response.json();
+    pm.test("4 quyết định tạo đúng 4 thông báo", () => pm.expect(j.totalElements).to.eql(4));
+    pm.test("4 thông báo chưa đọc", () => pm.expect(j.unreadCount).to.eql(4));
+    const of = id => j.content.find(x => x.submissionId === pm.environment.get(id));
+    pm.test("Thông báo duyệt có mã nhật ký", () => pm.expect(of("sub1").type === "APPROVED" && !!of("sub1").diaryEntryId).to.eql(true));
+    pm.test("Thông báo từ chối có lý do, không có nhật ký", () => pm.expect([of("sub4").message, of("sub4").diaryEntryId]).to.eql(["Lý do: Ảnh không rõ đặc điểm", null]));
+    pm.environment.set("notiId", of("sub1").id);
+    pm.environment.set("diaryId", of("sub1").diaryEntryId);
+  language: text/javascript
+order: 1000

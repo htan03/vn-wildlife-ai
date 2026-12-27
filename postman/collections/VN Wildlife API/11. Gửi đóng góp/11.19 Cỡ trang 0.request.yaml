@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{base}}/api/me/submissions?size=0"
+method: GET
+queryParams:
+  size: '0'
+auth:
+  type: bearer
+  credentials:
+    token: "{{tokenA}}"
+scripts:
+- type: afterResponse
+  code: pm.test("Trả 400", () => pm.response.to.have.status(400));
+  language: text/javascript
+order: 19000

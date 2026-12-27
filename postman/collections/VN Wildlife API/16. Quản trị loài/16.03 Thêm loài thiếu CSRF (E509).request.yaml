@@ -1,0 +1,16 @@
+$kind: http-request
+url: "{{base}}/api/admin/species"
+method: POST
+body:
+  type: json
+  content: |-
+    {
+      "displayName": "Loài thử Postman"
+    }
+auth:
+  type: noauth
+scripts:
+- type: afterResponse
+  code: pm.test("Trả 403", () => pm.response.to.have.status(403));
+  language: text/javascript
+order: 3000

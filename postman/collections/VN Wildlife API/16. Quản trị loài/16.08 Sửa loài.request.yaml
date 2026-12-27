@@ -1,0 +1,23 @@
+$kind: http-request
+url: "{{base}}/api/admin/species/{{newSpeciesId}}"
+method: PUT
+body:
+  type: json
+  content: |-
+    {
+      "displayName": "Loài thử Postman (đã sửa)",
+      "animalGroup": "FISH",
+      "conservationStatus": "VU"
+    }
+auth:
+  type: noauth
+scripts:
+- type: beforeRequest
+  code: 'pm.request.headers.upsert({ key: "X-CSRF-TOKEN", value: pm.environment.get("csrf") });'
+  language: text/javascript
+- type: afterResponse
+  code: |-
+    pm.test("Trả 200", () => pm.response.to.have.status(200));
+    pm.test("Đã đổi nhóm", () => pm.expect(pm.response.json().animalGroup).to.eql("FISH"));
+  language: text/javascript
+order: 8000

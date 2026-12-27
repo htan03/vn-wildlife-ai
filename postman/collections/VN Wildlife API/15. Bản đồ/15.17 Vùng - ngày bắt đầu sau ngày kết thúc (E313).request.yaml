@@ -1,0 +1,17 @@
+$kind: http-request
+url: "{{base}}/api/map/regions?fromDate=2026-12-31&toDate=2026-12-01"
+method: GET
+queryParams:
+  fromDate: '2026-12-31'
+  toDate: '2026-12-01'
+auth:
+  type: bearer
+  credentials:
+    token: "{{tokenA}}"
+scripts:
+- type: afterResponse
+  code: |-
+    pm.test("Trả 400", () => pm.response.to.have.status(400));
+    pm.test("Đúng thông báo", () => pm.expect(pm.response.text()).to.include("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc."));
+  language: text/javascript
+order: 17000

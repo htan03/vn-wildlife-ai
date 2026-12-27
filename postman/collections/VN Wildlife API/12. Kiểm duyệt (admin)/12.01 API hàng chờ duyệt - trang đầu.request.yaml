@@ -1,0 +1,16 @@
+$kind: http-request
+url: "{{base}}/api/admin/submissions/pending?size=20"
+method: GET
+queryParams:
+  size: '20'
+auth:
+  type: noauth
+scripts:
+- type: afterResponse
+  code: |-
+    pm.test("Trả 200", () => pm.response.to.have.status(200));
+    const j = pm.response.json();
+    pm.environment.set("lastPage", Math.max(0, j.totalPages - 1));
+    pm.test("Đều đang chờ duyệt", () => pm.expect(j.content.every(x => x.submission.status === "PENDING_REVIEW")).to.eql(true));
+  language: text/javascript
+order: 1000

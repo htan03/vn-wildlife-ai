@@ -1,0 +1,31 @@
+$kind: http-request
+url: "{{base}}/admin/login"
+method: POST
+body:
+  type: formdata
+  content:
+  - type: text
+    key: email
+    value: admin@vnwildlife.test
+  - type: text
+    key: password
+    value: Admin@123
+  - type: text
+    key: _csrf
+    value: "{{csrf}}"
+auth:
+  type: noauth
+scripts:
+- type: beforeRequest
+  code: |-
+    // Giả làm trình duyệt để trang web chuyển hướng thay vì trả 401 JSON
+    pm.request.headers.upsert({ key: "Accept", value: "text/html" });
+  language: text/javascript
+- type: afterResponse
+  code: |-
+    pm.test("Trả 200", () => pm.response.to.have.status(200));
+    const m = pm.response.text().match(/name="_csrf"[^>]*value="([^"]+)"/);
+    if (m) pm.environment.set("csrf", m[1]);
+    pm.test("Vào được trang Tổng quan", () => pm.expect(pm.response.text()).to.include("/admin/logout"));
+  language: text/javascript
+order: 14000

@@ -1,0 +1,5 @@
+$kind: http-request
+name: "Request B: số trên chuông (mong đợi 200)"
+url: "{{base}}/api/me/notifications/unread-count"
+method: GET
+order: 2000

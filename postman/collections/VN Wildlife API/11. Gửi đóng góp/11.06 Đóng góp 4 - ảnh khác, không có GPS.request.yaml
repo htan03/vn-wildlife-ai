@@ -1,0 +1,27 @@
+$kind: http-request
+url: "{{base}}/api/submissions"
+method: POST
+body:
+  type: formdata
+  content:
+  - type: text
+    key: metadata
+    value: "{\"clientSubmissionId\": \"{{$guid}}\", \"capturedAt\": \"2026-12-24T01:00:00Z\", \"modelVersion\": \"yolov8n-v3\", \"modelClassCode\": \"Soc_Bung_Do\", \"confidence\": 0.91}"
+    contentType: application/json
+  - type: file
+    key: image
+    src:
+    - /D:/Learning/SPKT/HK4/TLCN/Project/vn-wildlife-ai/postman/img/ok_small.jpg
+auth:
+  type: bearer
+  credentials:
+    token: "{{tokenA}}"
+scripts:
+- type: afterResponse
+  code: |-
+    pm.test("Trả 201", () => pm.response.to.have.status(201));
+    const j = pm.response.json();
+    pm.environment.set("sub4", j.id);
+    pm.test("Đang chờ duyệt", () => pm.expect(j.status).to.eql("PENDING_REVIEW"));
+  language: text/javascript
+order: 6000

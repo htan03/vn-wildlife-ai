@@ -1,0 +1,17 @@
+$kind: http-request
+url: "{{base}}/api/auth/login"
+method: POST
+body:
+  type: json
+  content: '{"email": "user01@vnwildlife.test", "password": "User01@123"}'
+auth:
+  type: inherit
+  credentials:
+    id: b641af06-40d1-4c3c-9b7f-4fc796857993
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Đăng nhập 200", () => pm.response.to.have.status(200));
+      pm.environment.set("token", pm.response.json().accessToken);
+    language: text/javascript
+order: 1000

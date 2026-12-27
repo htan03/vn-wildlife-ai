@@ -1,0 +1,18 @@
+$kind: http-request
+url: "{{base}}/api/map/density"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{tokenA}}"
+scripts:
+- type: afterResponse
+  code: |-
+    pm.test("Trả 200", () => pm.response.to.have.status(200));
+    const j = pm.response.json();
+    const cell = j.cells.find(c => c.latitude === 10.75 && c.longitude === 106.65);
+    pm.test("Ô rộng 0,1 độ", () => pm.expect(j.cellSize).to.eql(0.1));
+    pm.test("Tăng đúng 1 lượt", () => pm.expect(cell.count).to.eql(Number(pm.environment.get("densityBefore")) + 1));
+    pm.test("Chỉ có tâm ô và số lượt (NFR-03)", () => pm.expect(j.cells.every(c => Object.keys(c).sort().join() === "count,latitude,longitude")).to.eql(true));
+  language: text/javascript
+order: 1000

@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{base}}/api/admin/map/observations?speciesId=abc"
+method: GET
+queryParams:
+  speciesId: abc
+auth:
+  type: noauth
+scripts:
+- type: afterResponse
+  code: |-
+    pm.test("Trả 400", () => pm.response.to.have.status(400));
+    pm.test("Thông báo: Giá trị không hợp lệ cho tham số speciesId", () => pm.expect(pm.response.json().detail).to.include("Giá trị không hợp lệ cho tham số speciesId"));
+  language: text/javascript
+order: 5000

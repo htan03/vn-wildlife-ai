@@ -1,0 +1,17 @@
+$kind: http-request
+url: "{{base}}/admin/submissions?status=abc"
+method: GET
+queryParams:
+  status: abc
+auth:
+  type: noauth
+scripts:
+- type: beforeRequest
+  code: |-
+    // Giả làm trình duyệt để trang web chuyển hướng thay vì trả 401 JSON
+    pm.request.headers.upsert({ key: "Accept", value: "text/html" });
+  language: text/javascript
+- type: afterResponse
+  code: pm.test("Trả 400", () => pm.response.to.have.status(400));
+  language: text/javascript
+order: 18000

@@ -1,0 +1,18 @@
+$kind: http-request
+url: "{{base}}/api/map/species"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{tokenA}}"
+scripts:
+- type: afterResponse
+  code: |-
+    pm.test("Trả 200", () => pm.response.to.have.status(200));
+    const j = pm.response.json();
+    const ids = j.map(x => x.speciesId);
+    pm.test("Có Sóc bụng đỏ", () => pm.expect(ids.includes(pm.environment.get("socId"))).to.eql(true));
+    pm.test("Không có Tê tê Java (loài nhạy cảm)", () => pm.expect(ids.includes(pm.environment.get("teteId"))).to.eql(false));
+    pm.test("Có loài công khai vừa tạo", () => pm.expect(ids.includes(pm.environment.get("otherId"))).to.eql(true));
+  language: text/javascript
+order: 8000

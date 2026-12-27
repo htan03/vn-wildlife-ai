@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{base}}/api/species?keyword={{longKeyword}}"
+method: GET
+queryParams:
+  keyword: "{{longKeyword}}"
+auth:
+  type: noauth
+scripts:
+- type: beforeRequest
+  code: pm.environment.set("longKeyword", "a".repeat(256));
+  language: text/javascript
+- type: afterResponse
+  code: pm.test("Trả 400", () => pm.response.to.have.status(400));
+  language: text/javascript
+order: 5000

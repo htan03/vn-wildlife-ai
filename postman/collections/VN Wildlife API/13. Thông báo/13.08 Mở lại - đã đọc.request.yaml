@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{base}}/api/me/notifications/{{notiId}}"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{tokenA}}"
+scripts:
+- type: afterResponse
+  code: |-
+    pm.test("Trả 200", () => pm.response.to.have.status(200));
+    pm.test("Đã đọc", () => pm.expect(pm.response.json().read).to.eql(true));
+  language: text/javascript
+order: 8000

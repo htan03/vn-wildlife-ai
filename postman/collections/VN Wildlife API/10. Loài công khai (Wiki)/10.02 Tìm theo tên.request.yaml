@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{base}}/api/species?keyword=TE_TE"
+method: GET
+queryParams:
+  keyword: TE_TE
+auth:
+  type: noauth
+scripts:
+- type: afterResponse
+  code: |-
+    pm.test("Trả 200", () => pm.response.to.have.status(200));
+    pm.test("Có Tê tê Java", () => pm.expect(pm.response.json().content.map(x => x.displayName)).to.include("Tê tê Java"));
+  language: text/javascript
+order: 2000

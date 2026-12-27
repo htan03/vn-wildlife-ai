@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{base}}/api/me/notifications/unread-count"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{tokenA}}"
+scripts:
+- type: afterResponse
+  code: |-
+    pm.test("Trả 200", () => pm.response.to.have.status(200));
+    pm.test("Còn 4 chưa đọc", () => pm.expect(pm.response.json().unreadCount).to.eql(4));
+  language: text/javascript
+order: 2000

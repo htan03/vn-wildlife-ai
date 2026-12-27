@@ -1,0 +1,24 @@
+$kind: http-request
+url: "{{base}}/api/admin/species/{{newSpeciesId}}/cover-image"
+method: POST
+body:
+  type: formdata
+  content:
+  - type: file
+    key: file
+    src:
+    - /D:/Learning/SPKT/HK4/TLCN/Project/vn-wildlife-ai/postman/img/ok_small.jpg
+auth:
+  type: noauth
+scripts:
+- type: beforeRequest
+  code: 'pm.request.headers.upsert({ key: "X-CSRF-TOKEN", value: pm.environment.get("csrf") });'
+  language: text/javascript
+- type: afterResponse
+  code: |-
+    pm.test("Trả 200", () => pm.response.to.have.status(200));
+    const j = pm.response.json();
+    pm.test("Có đường dẫn ảnh bìa", () => pm.expect(j.coverImageUrl).to.include("/media/species/"));
+    pm.environment.set("coverUrl", j.coverImageUrl);
+  language: text/javascript
+order: 9000

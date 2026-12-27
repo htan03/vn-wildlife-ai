@@ -1,0 +1,12 @@
+$kind: http-request
+url: "{{base}}/api/species/{{socId}}"
+method: GET
+auth:
+  type: noauth
+scripts:
+- type: afterResponse
+  code: |-
+    pm.test("Trả 200", () => pm.response.to.have.status(200));
+    pm.test("Đúng loài", () => pm.expect(pm.response.json().modelClassCode).to.eql("Soc_Bung_Do"));
+  language: text/javascript
+order: 9000

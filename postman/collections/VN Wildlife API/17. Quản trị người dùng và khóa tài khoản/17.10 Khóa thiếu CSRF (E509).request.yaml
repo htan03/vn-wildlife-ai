@@ -1,0 +1,10 @@
+$kind: http-request
+url: "{{base}}/api/admin/users/{{userAId}}/block"
+method: PATCH
+auth:
+  type: noauth
+scripts:
+- type: afterResponse
+  code: pm.test("Trả 403", () => pm.response.to.have.status(403));
+  language: text/javascript
+order: 10000

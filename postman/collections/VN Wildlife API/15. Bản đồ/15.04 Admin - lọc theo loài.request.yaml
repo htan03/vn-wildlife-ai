@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{base}}/api/admin/map/observations?speciesId={{teteId}}"
+method: GET
+queryParams:
+  speciesId: "{{teteId}}"
+auth:
+  type: noauth
+scripts:
+- type: afterResponse
+  code: |-
+    pm.test("Trả 200", () => pm.response.to.have.status(200));
+    const j = pm.response.json();
+    pm.test("Chỉ có Tê tê Java", () => pm.expect(j.length > 0 && j.every(x => x.speciesId === pm.environment.get("teteId"))).to.eql(true));
+  language: text/javascript
+order: 4000

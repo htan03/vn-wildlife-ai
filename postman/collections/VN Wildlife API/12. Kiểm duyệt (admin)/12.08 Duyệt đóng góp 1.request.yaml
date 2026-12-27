@@ -1,0 +1,26 @@
+$kind: http-request
+url: "{{base}}/admin/submissions/{{sub1}}/approve"
+method: POST
+body:
+  type: formdata
+  content:
+  - type: text
+    key: speciesId
+    value: "{{socId}}"
+  - type: text
+    key: _csrf
+    value: "{{csrf}}"
+auth:
+  type: noauth
+scripts:
+- type: beforeRequest
+  code: |-
+    // Giả làm trình duyệt để trang web chuyển hướng thay vì trả 401 JSON
+    pm.request.headers.upsert({ key: "Accept", value: "text/html" });
+  language: text/javascript
+- type: afterResponse
+  code: |-
+    pm.test("Trả 200", () => pm.response.to.have.status(200));
+    pm.test("Có nội dung: Đã duyệt đóng góp", () => pm.expect(pm.response.text()).to.include("Đã duyệt đóng góp"));
+  language: text/javascript
+order: 8000

@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{base}}/api/map/density"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{tokenA}}"
+scripts:
+- type: afterResponse
+  code: |-
+    pm.test("Trả 200", () => pm.response.to.have.status(200));
+    const total = pm.response.json().cells.reduce((s, c) => s + c.count, 0);
+    pm.test("Bằng ban đầu", () => pm.expect(total).to.eql(Number(pm.environment.get("regionsTotal"))));
+  language: text/javascript
+order: 31000

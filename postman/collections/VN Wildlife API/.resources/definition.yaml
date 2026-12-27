@@ -1,0 +1,6 @@
+$kind: collection
+description: "Các ca API của Nhóm 07. Trước khi chạy: nạp 004_test_data.sql và chọn environment VN Wildlife. Ảnh dùng trong request nằm ở postman/img."
+auth:
+  type: bearer
+  credentials:
+    token: "{{token}}"

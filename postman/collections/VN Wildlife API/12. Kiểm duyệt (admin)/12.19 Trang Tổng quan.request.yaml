@@ -1,0 +1,17 @@
+$kind: http-request
+url: "{{base}}/admin/dashboard"
+method: GET
+auth:
+  type: noauth
+scripts:
+- type: beforeRequest
+  code: |-
+    // Giả làm trình duyệt để trang web chuyển hướng thay vì trả 401 JSON
+    pm.request.headers.upsert({ key: "Accept", value: "text/html" });
+  language: text/javascript
+- type: afterResponse
+  code: |-
+    pm.test("Trả 200", () => pm.response.to.have.status(200));
+    pm.test("Có nội dung: Tổng quan", () => pm.expect(pm.response.text()).to.include("Tổng quan"));
+  language: text/javascript
+order: 19000

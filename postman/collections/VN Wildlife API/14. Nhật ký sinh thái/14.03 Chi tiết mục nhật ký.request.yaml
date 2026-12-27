@@ -1,0 +1,16 @@
+$kind: http-request
+url: "{{base}}/api/me/diary/{{diaryId}}"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{tokenA}}"
+scripts:
+- type: afterResponse
+  code: |-
+    pm.test("Trả 200", () => pm.response.to.have.status(200));
+    const j = pm.response.json();
+    pm.test("Đúng loài và đóng góp", () => pm.expect([j.speciesName, j.submissionId]).to.eql(["Sóc bụng đỏ", pm.environment.get("sub1")]));
+    pm.environment.set("diaryImage", j.imageUrl);
+  language: text/javascript
+order: 3000

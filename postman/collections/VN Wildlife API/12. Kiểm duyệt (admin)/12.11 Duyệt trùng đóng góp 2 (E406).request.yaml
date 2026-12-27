@@ -1,0 +1,27 @@
+$kind: http-request
+url: "{{base}}/admin/submissions/{{sub2}}/approve"
+method: POST
+body:
+  type: formdata
+  content:
+  - type: text
+    key: speciesId
+    value: "{{socId}}"
+  - type: text
+    key: _csrf
+    value: "{{csrf}}"
+auth:
+  type: noauth
+scripts:
+- type: beforeRequest
+  code: |-
+    // Giả làm trình duyệt để trang web chuyển hướng thay vì trả 401 JSON
+    pm.request.headers.upsert({ key: "Accept", value: "text/html" });
+  language: text/javascript
+- type: afterResponse
+  code: |-
+    pm.test("Trả 200", () => pm.response.to.have.status(200));
+    pm.test("Có nội dung: Ảnh này đã có ghi nhận được duyệt cho loài đã chọn", () => pm.expect(pm.response.text()).to.include("Ảnh này đã có ghi nhận được duyệt cho loài đã chọn"));
+    pm.test("Có nội dung: Trùng ghi nhận cùng ảnh và loài", () => pm.expect(pm.response.text()).to.include("Trùng ghi nhận cùng ảnh và loài"));
+  language: text/javascript
+order: 11000

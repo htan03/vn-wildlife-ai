@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{base}}/api/admin/users/{{adminId}}/block"
+method: PATCH
+auth:
+  type: noauth
+scripts:
+- type: beforeRequest
+  code: 'pm.request.headers.upsert({ key: "X-CSRF-TOKEN", value: pm.environment.get("csrf") });'
+  language: text/javascript
+- type: afterResponse
+  code: |-
+    pm.test("Trả 400", () => pm.response.to.have.status(400));
+    pm.test("Thông báo: Không thể tự khóa", () => pm.expect(pm.response.json().detail).to.include("Không thể tự khóa"));
+  language: text/javascript
+order: 11000

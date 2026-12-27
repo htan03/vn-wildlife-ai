@@ -1,0 +1,17 @@
+$kind: http-request
+url: "{{base}}/api/me"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{tokenA}}"
+scripts:
+- type: afterResponse
+  code: |-
+    pm.test("Trả 200", () => pm.response.to.have.status(200));
+    const j = pm.response.json();
+    pm.test("Đúng tài khoản A", () => pm.expect(j.id).to.eql(pm.environment.get("userAId")));
+    pm.test("Chưa có ảnh đại diện", () => pm.expect(j.avatarUrl).to.eql(null));
+    pm.test("Không lộ mật khẩu", () => pm.expect(pm.response.text()).to.not.include("assword"));
+  language: text/javascript
+order: 10000

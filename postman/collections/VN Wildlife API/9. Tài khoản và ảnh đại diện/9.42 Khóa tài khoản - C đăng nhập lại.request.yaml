@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{base}}/api/auth/login"
+method: POST
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{emailC}}",
+      "password": "Abc12345"
+    }
+auth:
+  type: noauth
+scripts:
+- type: afterResponse
+  code: |-
+    pm.test("Trả 200", () => pm.response.to.have.status(200));
+    pm.environment.set("tokenC", pm.response.json().accessToken);
+  language: text/javascript
+order: 42000

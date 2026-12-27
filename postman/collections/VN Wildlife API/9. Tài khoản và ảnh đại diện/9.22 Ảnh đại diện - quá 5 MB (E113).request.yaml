@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{base}}/api/me/avatar"
+method: PUT
+body:
+  type: formdata
+  content:
+  - type: file
+    key: image
+    src:
+    - /D:/Learning/SPKT/HK4/TLCN/Project/vn-wildlife-ai/postman/img/over_5MB.jpg
+auth:
+  type: bearer
+  credentials:
+    token: "{{tokenA}}"
+scripts:
+- type: afterResponse
+  code: pm.test("Trả 413", () => pm.response.to.have.status(413));
+  language: text/javascript
+order: 22000

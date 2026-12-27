@@ -1,0 +1,18 @@
+$kind: http-request
+url: "{{base}}/api/map/regions/107:1066"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{tokenA}}"
+scripts:
+- type: afterResponse
+  code: |-
+    pm.test("Trả 200", () => pm.response.to.have.status(200));
+    const j = pm.response.json();
+    pm.test("Trả tâm ô", () => pm.expect([j.region.latitude, j.region.longitude]).to.eql([10.75, 106.65]));
+    pm.test("Có số lượt và danh sách loài", () => pm.expect(j.summary.count >= 2 && j.summary.species.length >= 2).to.eql(true));
+    const cam = ["10.762", "106.66", "email", "submission", "userId", pm.environment.get("userAId"), pm.environment.get("userCId"), pm.environment.get("sub1"), pm.environment.get("subC")];
+    pm.test("Không có tọa độ thật, người gửi, mã đóng góp", () => pm.expect(cam.filter(x => pm.response.text().includes(x))).to.eql([]));
+  language: text/javascript
+order: 19000

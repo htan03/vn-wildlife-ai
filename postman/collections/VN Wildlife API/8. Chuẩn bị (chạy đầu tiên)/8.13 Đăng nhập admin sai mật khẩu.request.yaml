@@ -1,0 +1,32 @@
+$kind: http-request
+url: "{{base}}/admin/login"
+method: POST
+body:
+  type: formdata
+  content:
+  - type: text
+    key: email
+    value: admin@vnwildlife.test
+  - type: text
+    key: password
+    value: SaiMatKhau1
+  - type: text
+    key: _csrf
+    value: "{{csrf}}"
+auth:
+  type: noauth
+scripts:
+- type: beforeRequest
+  code: |-
+    // Giả làm trình duyệt để trang web chuyển hướng thay vì trả 401 JSON
+    pm.request.headers.upsert({ key: "Accept", value: "text/html" });
+  language: text/javascript
+- type: afterResponse
+  code: |-
+    // Form web không trả 401: sai mật khẩu thì server chuyển hướng (302) về trang đăng nhập kèm ?error
+    pm.test("Trả 302", () => pm.response.to.have.status(302));
+    pm.test("Bị đưa về trang đăng nhập kèm lỗi", () => pm.expect(pm.response.headers.get("Location")).to.include("/admin/login?error"));
+  language: text/javascript
+settings:
+  followRedirects: false
+order: 13000

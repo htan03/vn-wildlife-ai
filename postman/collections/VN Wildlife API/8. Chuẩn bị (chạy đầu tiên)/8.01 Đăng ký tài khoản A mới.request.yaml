@@ -1,0 +1,23 @@
+$kind: http-request
+url: "{{base}}/api/auth/register"
+method: POST
+body:
+  type: json
+  content: |-
+    {
+      "displayName": "Tài khoản A",
+      "email": "{{emailA}}",
+      "password": "Abc12345"
+    }
+auth:
+  type: noauth
+scripts:
+- type: beforeRequest
+  code: |-
+    // Mỗi lần chạy tạo một tài khoản mới, để số thông báo và nhật ký luôn bắt đầu từ 0
+    pm.environment.set("emailA", "v13." + Date.now() + "@vnwildlife.test");
+  language: text/javascript
+- type: afterResponse
+  code: pm.test("Trả 201", () => pm.response.to.have.status(201));
+  language: text/javascript
+order: 1000

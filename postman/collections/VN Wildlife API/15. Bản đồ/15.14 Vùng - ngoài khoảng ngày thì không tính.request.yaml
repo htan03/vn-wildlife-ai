@@ -1,0 +1,18 @@
+$kind: http-request
+url: "{{base}}/api/map/regions?mine=true&fromDate=2026-12-21&toDate=2026-12-21"
+method: GET
+queryParams:
+  mine: 'true'
+  fromDate: '2026-12-21'
+  toDate: '2026-12-21'
+auth:
+  type: bearer
+  credentials:
+    token: "{{tokenC}}"
+scripts:
+- type: afterResponse
+  code: |-
+    pm.test("Trả 200", () => pm.response.to.have.status(200));
+    pm.test("Không có ghi nhận", () => pm.expect(pm.response.json().summary.count).to.eql(0));
+  language: text/javascript
+order: 14000

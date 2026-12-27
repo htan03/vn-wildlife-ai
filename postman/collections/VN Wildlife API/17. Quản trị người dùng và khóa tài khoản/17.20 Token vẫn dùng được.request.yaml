@@ -1,0 +1,12 @@
+$kind: http-request
+url: "{{base}}/api/me"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{tokenA}}"
+scripts:
+- type: afterResponse
+  code: pm.test("Trả 200", () => pm.response.to.have.status(200));
+  language: text/javascript
+order: 20000

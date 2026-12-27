@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{base}}/api/auth/login"
+method: POST
+body:
+  type: json
+  content: |-
+    {
+      "email": "khongco@vnwildlife.test",
+      "password": "Abc12345"
+    }
+auth:
+  type: noauth
+scripts:
+- type: afterResponse
+  code: |-
+    pm.test("Trả 401", () => pm.response.to.have.status(401));
+    pm.test("Thông báo: Email hoặc mật khẩu không hợp lệ", () => pm.expect(pm.response.json().detail).to.include("Email hoặc mật khẩu không hợp lệ"));
+  language: text/javascript
+order: 5000

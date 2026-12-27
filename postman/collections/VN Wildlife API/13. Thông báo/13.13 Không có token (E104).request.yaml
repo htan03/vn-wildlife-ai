@@ -1,0 +1,10 @@
+$kind: http-request
+url: "{{base}}/api/me/notifications"
+method: GET
+auth:
+  type: noauth
+scripts:
+- type: afterResponse
+  code: pm.test("Trả 401", () => pm.response.to.have.status(401));
+  language: text/javascript
+order: 13000
