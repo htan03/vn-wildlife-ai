@@ -1,0 +1,25 @@
+# Git
+.git
+.gitignore
+
+# IDE
+.idea
+.vscode
+*.iml
+
+# Build output
+target/
+
+# Environment variables
+.env
+.env.*
+
+# Uploaded files
+uploads/
+
+# Logs
+*.log
+
+# Database backups
+*.backup
+*.dump

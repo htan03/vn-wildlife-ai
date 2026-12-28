@@ -22,13 +22,18 @@
 .users-table th { white-space: nowrap; }
 .users-table td { font-size: 14px; }
 .users-identity { display: flex; align-items: center; gap: 10px; }
-.users-identity > div { min-width: 100px; white-space: normal; overflow-wrap: anywhere; }
 .users-avatar { width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; object-fit: cover; background: #e5eee6; }
 .users-detail-avatar { width: 72px; height: 72px; display: block; margin-top: 12px; }
-.users-table .users-name { display: block; font-weight: 700; }
+.users-identity > div { min-width: 0; }
+.users-table :is(.users-name, .users-email-text) {
+  display: block;
+  max-inline-size: 28ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.users-table .users-name { font-weight: 700; }
 .users-self-label { display: inline-block; margin-top: 4px; font-size: 10px; color: var(--muted); }
-.users-email { white-space: normal; overflow-wrap: anywhere; min-width: 175px; max-width: 290px; }
-.users-table .users-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 210px; }
 .users-action { min-height: 36px; padding: 7px 10px; border: 1px solid var(--line); background: transparent; color: var(--green); font-size: 13px; white-space: nowrap; }
 .users-action:hover { background: #edf1e6; }
 .users-action-lock { color: var(--clay); border-color: #dbc7bd; }
