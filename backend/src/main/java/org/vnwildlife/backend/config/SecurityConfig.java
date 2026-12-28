@@ -99,6 +99,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // Ai cũng vào được: trang login, css/js/ảnh, trang lỗi
                         .requestMatchers(
+                                "/",
                                 "/admin/login",
                                 "/css/**",
                                 "/js/**",
