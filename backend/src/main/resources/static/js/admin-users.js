@@ -149,6 +149,7 @@
       name.className = 'users-name';
       // Dùng textContent cho dữ liệu từ API để tên/email không được diễn giải thành HTML.
       name.textContent = user.displayName;
+      name.title = name.textContent;
       nameBlock.append(name);
       if (user.id === currentUserId) {
         const hint = document.createElement('small');
@@ -158,7 +159,12 @@
       }
       identity.append(avatar, nameBlock);
       nameCell.append(identity);
-      appendCell(row, user.email, 'users-email');
+      const emailCell = appendCell(row, '', 'users-email');
+      const email = document.createElement('span');
+      email.className = 'users-email-text';
+      email.textContent = user.email ?? '—';
+      email.title = email.textContent;
+      emailCell.append(email);
       appendCell(row, roleLabel(user.role));
       const statusCell = appendCell(row, '');
       const badge = document.createElement('span');
