@@ -1,9 +1,9 @@
 package org.vnwildlife.backend.admin.controller;
 
-import org.hibernate.annotations.ConcreteProxy;
+import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 
-@ConcreteProxy
+@Controller
 public class HomeController {
     // Chưa đăng nhập thì Spring Security tự chuyển sang /admin/login.
     @GetMapping("/")
