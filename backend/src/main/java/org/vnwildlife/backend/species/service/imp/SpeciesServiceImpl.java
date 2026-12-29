@@ -4,6 +4,7 @@ import org.springframework.data.domain.*;
 import org.vnwildlife.backend.media.ImageStore.StoredImage;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -127,8 +128,9 @@ public class SpeciesServiceImpl implements SpeciesService {
     }
 
     @Override
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public StoredImage getCover(String key, boolean administrator) {
-        // Khách chỉ xem ảnh gắn với mục active; admin xem được ảnh của mục đang ngừng hiển thị.
+        // Repository kiểm tra quyền hiển thị trong transaction đọc ngắn, trước khi tải ảnh.
         boolean visible = administrator ? repository.existsByCoverImageKey(key)
                 : repository.existsByCoverImageKeyAndActiveTrue(key);
         if (!visible) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy ảnh");
