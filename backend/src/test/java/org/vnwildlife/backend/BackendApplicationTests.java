@@ -5,6 +5,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.CannotGetJdbcConnectionException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.vnwildlife.backend.user.repository.UserRepository;
@@ -47,6 +50,9 @@ class BackendApplicationTests {
 
     @MockitoBean
     private UserRepository userRepository;
+
+    @MockitoBean
+    private JdbcTemplate jdbc;
 
     // Module mới cũng dùng repository giả lập trong kiểm thử khởi động không có database.
     @MockitoBean
@@ -95,6 +101,33 @@ class BackendApplicationTests {
         assertNotNull(context.getBean(UserService.class));
         // Bảo đảm test khởi động ứng dụng không có datasource để truy cập dữ liệu thật.
         assertTrue(context.getBeansOfType(DataSource.class).isEmpty());
+    }
+
+    @Test
+    void reportsUpWithoutAuthentication() throws Exception {
+        when(jdbc.queryForObject("SELECT 1", Integer.class)).thenReturn(1);
+
+        mvc.perform(get("/api/health"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(content().string("{\"status\":\"UP\"}"))
+                .andExpect(header().doesNotExist("Set-Cookie"));
+
+        verify(jdbc).queryForObject("SELECT 1", Integer.class);
+    }
+
+    @Test
+    void reportsDownWithoutExposingDatabaseDetails() throws Exception {
+        when(jdbc.queryForObject("SELECT 1", Integer.class))
+                .thenThrow(new CannotGetJdbcConnectionException("Internal database error"));
+
+        mvc.perform(get("/api/health"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(content().string("{\"status\":\"DOWN\"}"))
+                .andExpect(header().doesNotExist("Set-Cookie"));
+
+        verify(jdbc).queryForObject("SELECT 1", Integer.class);
     }
 
     @Test
