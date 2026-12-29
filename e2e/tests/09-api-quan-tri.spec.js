@@ -58,7 +58,7 @@ for (const [ma, ten, sua, http, o] of [
 // ---------- Tìm, sửa, xem người dùng ----------
 for (const [ma, ten, kyTu] of [['TC-USR-37', 'Ký tự _ được tìm như chữ thường', '_'], ['TC-USR-38', 'Ký tự ! được tìm như chữ thường', '!']]) {
   test(`${ma} ${ten}`, async () => {
-    sql(`INSERT INTO users (id, email, password_hash, display_name) VALUES (gen_random_uuid(), '${ma.toLowerCase().replace(/-/g, '.')}@vnwildlife.test', 'x', 'Ten${kyTu}dac biet')`);
+    sql(`INSERT INTO users (id, email, password_hash, display_name, role, status, created_at) VALUES (gen_random_uuid(), '${ma.toLowerCase().replace(/-/g, '.')}@vnwildlife.test', 'x', 'Ten${kyTu}dac biet', 'USER', 'ACTIVE', now())`);
     const kq = await (await admin.goi('GET', '/api/admin/users?size=100&keyword=' + encodeURIComponent(kyTu))).json();
     expect(kq.content.map(x => x.displayName)).toEqual([`Ten${kyTu}dac biet`]);
   });

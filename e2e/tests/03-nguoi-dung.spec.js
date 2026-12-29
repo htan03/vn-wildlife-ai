@@ -35,8 +35,8 @@ test.beforeEach(async ({ page }) => {
 
 test('TC-USR-01 Danh sách người dùng mới nhất ở trên', async ({ page }) => {
   // Dữ liệu mẫu có 15 tài khoản, thêm 10 tài khoản để đủ hơn một trang.
-  sql(`INSERT INTO users (id, email, password_hash, display_name, created_at)
-       SELECT gen_random_uuid(), 'tc.ds' || i || '@vnwildlife.test', 'x', 'Danh sách ' || i, now() + (i || ' seconds')::interval
+  sql(`INSERT INTO users (id, email, password_hash, display_name, role, status, created_at)
+       SELECT gen_random_uuid(), 'tc.ds' || i || '@vnwildlife.test', 'x', 'Danh sách ' || i, 'USER', 'ACTIVE', now() + (i || ' seconds')::interval
        FROM generate_series(1, 10) i`);
   await page.goto('/admin/users');
   await expect(page.locator(DS)).toHaveCount(20);

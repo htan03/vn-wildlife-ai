@@ -8,7 +8,7 @@ const BI_KHOA = 'pw.admin.blocked.an@vnwildlife.test';
 
 test('TC-ADM-01 Quản trị viên đăng nhập đúng', async ({ page }) => {
   await dienDangNhap(page, ADMIN, matKhau(ADMIN));
-  await expect(page.getByRole('heading', { name: 'Ghi nhận từ thiên nhiên.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Tổng quan', level: 1 })).toBeVisible();
   await page.getByLabel('Mở tài khoản quản trị').click();
   await expect(page.locator('[data-user-email]')).toHaveText(ADMIN);
 });
@@ -38,7 +38,7 @@ test('TC-ADM-07 Đăng xuất rồi bấm Back', async ({ page }) => {
   await page.getByRole('button', { name: 'Đăng xuất' }).click();
   await expect(page.getByText('Bạn đã đăng xuất an toàn.')).toBeVisible();
   await page.goBack();
-  await expect(page.getByRole('heading', { name: 'Ghi nhận từ thiên nhiên.' })).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Tổng quan', level: 1 })).toBeHidden();
   await page.reload();
   await expect(page).toHaveURL(/\/admin\/login/);
 });

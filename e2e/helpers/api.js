@@ -48,4 +48,14 @@ function taoPng(rong, cao) {
 }
 const GIF = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64');
 
-module.exports = { phienAdmin, metadataDung, viTriDung, guiThang, taoPng, GIF };
+// Ảnh JPEG có thông tin GPS trong EXIF hay không (thẻ 0x8825).
+function coGps(b) {
+  const i = b.indexOf(Buffer.from('Exif\0\0', 'latin1'));
+  if (i < 0) return false;
+  const t = b.subarray(i + 6), le = t.toString('latin1', 0, 2) === 'II';
+  const u16 = v => le ? t.readUInt16LE(v) : t.readUInt16BE(v), u32 = v => le ? t.readUInt32LE(v) : t.readUInt32BE(v);
+  const ifd = u32(4);
+  return Array.from({ length: u16(ifd) }, (_, n) => u16(ifd + 2 + 12 * n)).includes(0x8825);
+}
+
+module.exports = { coGps, phienAdmin, metadataDung, viTriDung, guiThang, taoPng, GIF };
