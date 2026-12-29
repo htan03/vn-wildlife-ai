@@ -23,6 +23,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import org.springframework.web.servlet.resource.ResourceUrlEncodingFilter;
+import org.springframework.web.servlet.resource.ResourceUrlProvider;
 import jakarta.servlet.Filter;
 
 import java.util.Optional;
@@ -165,6 +167,32 @@ class BackendApplicationTests {
                 .andExpect(content().string(containsString("_csrf_header")));
         mvc.perform(get("/css/admin-users.css")).andExpect(status().isOk())
                 .andExpect(content().string(containsString(".users-dialog")));
+    }
+
+    @Test
+    void versionsAndCachesOnlyPublicCssAndJs() throws Exception {
+        var assetsMvc = MockMvcBuilders.webAppContextSetup((WebApplicationContext) context)
+                .addFilters(context.getBean("springSecurityFilterChain", Filter.class),
+                        context.getBean(ResourceUrlEncodingFilter.class)).build();
+        var provider = context.getBean(ResourceUrlProvider.class);
+        String css = provider.getForLookupPath("/css/admin.css");
+        String js = provider.getForLookupPath("/js/admin-ui.js");
+        assertNotNull(css);
+        assertNotNull(js);
+        assertTrue(css.matches("/css/admin-[0-9a-f]{32}\\.css"), css);
+        assertTrue(js.matches("/js/admin-ui-[0-9a-f]{32}\\.js"), js);
+        assetsMvc.perform(get("/admin/login"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", containsString("no-store")))
+                .andExpect(content().string(allOf(containsString(css), containsString(js))));
+        for (String link : java.util.List.of(css, js)) {
+            assetsMvc.perform(get(link))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Cache-Control",
+                            allOf(containsString("max-age=3600"), containsString("public"), not(containsString("no-store")))));
+        }
+        assetsMvc.perform(get("/css/admin-00000000000000000000000000000000.css"))
+                .andExpect(status().isNotFound());
     }
 
     private MockHttpSession authenticatedSession() {
