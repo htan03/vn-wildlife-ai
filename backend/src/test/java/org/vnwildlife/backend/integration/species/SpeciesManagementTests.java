@@ -8,6 +8,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
 import org.springframework.mock.web.*;
@@ -18,6 +19,7 @@ import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.*;
 import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
@@ -28,6 +30,7 @@ import org.vnwildlife.backend.species.entity.Species;
 import org.vnwildlife.backend.species.controller.SpeciesExceptionHandler;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.vnwildlife.backend.species.repository.SpeciesRepository;
+import org.vnwildlife.backend.species.service.SpeciesImageStorage;
 import org.vnwildlife.backend.user.entity.User;
 import org.vnwildlife.backend.user.enums.*;
 import org.vnwildlife.backend.user.repository.UserRepository;
@@ -72,6 +75,7 @@ class SpeciesManagementTests {
     @Autowired SpeciesRepository repository;
     @Autowired DataSource dataSource;
     @MockitoBean UserRepository userRepository;
+    @MockitoSpyBean SpeciesImageStorage coverStorage;
     private final JsonMapper json = JsonMapper.builder().build();
     private MockMvc mvc;
     private User admin;
@@ -369,6 +373,69 @@ class SpeciesManagementTests {
         assertNotEquals(url, replacement.get("coverImageUrl").asText());
         assertFalse(Files.exists(imageDirectory.resolve(url.substring(url.lastIndexOf('/') + 1))));
         mvc.perform(get(url).session(adminSession)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void revalidatesCoverBeforeReadingStorageAndRejectsStaleAccess() throws Exception {
+        String id = create("Ảnh kiểm tra cache").get("id").asText();
+        String uploadUrl = "/api/admin/species/" + id + "/cover-image";
+        String cover = uploadCoverAndReadUrl(uploadUrl);
+        var first = mvc.perform(get(cover))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.IMAGE_PNG))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, allOf(containsString("private"), containsString("no-cache"))))
+                .andReturn().getResponse();
+        String etag = first.getHeader(HttpHeaders.ETAG);
+        assertNotNull(etag);
+
+        clearInvocations(coverStorage);
+        for (String validator : List.of(etag, "\"different\", W/" + etag)) {
+            mvc.perform(get(cover).header(HttpHeaders.IF_NONE_MATCH, validator))
+                    .andExpect(status().isNotModified())
+                    .andExpect(header().string(HttpHeaders.ETAG, etag))
+                    .andExpect(header().string(HttpHeaders.CACHE_CONTROL, allOf(containsString("private"), containsString("no-cache"))))
+                    .andExpect(content().string(""));
+        }
+        verify(coverStorage, never()).load(anyString());
+        mvc.perform(get(cover).header(HttpHeaders.IF_NONE_MATCH, "\"wrong\""))
+                .andExpect(status().isOk())
+                .andExpect(content().bytes(first.getContentAsByteArray()));
+
+        changeActive(id, false);
+        clearInvocations(coverStorage);
+        mvc.perform(get(cover).header(HttpHeaders.IF_NONE_MATCH, etag))
+                .andExpect(status().isNotFound());
+        mvc.perform(get(cover).session(sessionFor(regular)).header(HttpHeaders.IF_NONE_MATCH, etag))
+                .andExpect(status().isNotFound());
+        mvc.perform(get(cover).session(adminSession).header(HttpHeaders.IF_NONE_MATCH, etag))
+                .andExpect(status().isNotModified());
+        verify(coverStorage, never()).load(anyString());
+
+        String replacement = uploadCoverAndReadUrl(uploadUrl);
+        assertNotEquals(cover, replacement);
+        assertFalse(Files.exists(imageDirectory.resolve(cover.substring(cover.lastIndexOf('/') + 1))));
+        mvc.perform(get(cover).session(adminSession).header(HttpHeaders.IF_NONE_MATCH, etag))
+                .andExpect(status().isNotFound());
+        mvc.perform(get(replacement).session(adminSession).header(HttpHeaders.IF_NONE_MATCH, etag))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.ETAG, not(etag)));
+
+        var species = repository.findById(UUID.fromString(id)).orElseThrow();
+        String replacementKey = species.getCoverImageKey();
+        String replacementTag = mvc.perform(get(replacement).session(adminSession))
+                .andExpect(status().isOk()).andReturn().getResponse().getHeader(HttpHeaders.ETAG);
+        // Giả lập thao tác xóa đúng vòng đời: bỏ tham chiếu trong DB trước khi dọn ảnh.
+        species.replaceCover(null);
+        repository.saveAndFlush(species);
+        Files.delete(imageDirectory.resolve(replacementKey));
+        mvc.perform(get(replacement).session(adminSession).header(HttpHeaders.IF_NONE_MATCH, replacementTag))
+                .andExpect(status().isNotFound());
+    }
+
+    private String uploadCoverAndReadUrl(String url) throws Exception {
+        var response = mvc.perform(withCsrf(multipart(url).file(pngFile()), adminSession))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        return json.readTree(response.getContentAsString()).get("coverImageUrl").asText();
     }
 
     @Test
