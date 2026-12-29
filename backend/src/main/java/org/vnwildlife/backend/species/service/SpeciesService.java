@@ -6,6 +6,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.vnwildlife.backend.species.dto.*;
 import org.vnwildlife.backend.species.enums.AnimalGroup;
 import java.util.*;
+import java.util.function.BooleanSupplier;
 
 public interface SpeciesService {
     Page<SpeciesListResponse> search(int page, int size, String keyword, Boolean active, AnimalGroup animalGroup);
@@ -16,5 +17,5 @@ public interface SpeciesService {
     SpeciesDetailResponse update(UUID id, SpeciesRequest request);
     SpeciesDetailResponse changeActive(UUID id, boolean active);
     SpeciesDetailResponse uploadCover(UUID id, MultipartFile file);
-    StoredImage getCover(String key, boolean administrator);
+    Optional<StoredImage> getCover(String key, boolean administrator, BooleanSupplier clientHasCurrentCover);
 }

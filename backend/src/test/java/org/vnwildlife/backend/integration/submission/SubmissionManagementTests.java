@@ -5,6 +5,7 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.*;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -17,7 +18,9 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.*;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.context.WebApplicationContext;
+import org.springframework.web.server.ResponseStatusException;
 import org.vnwildlife.backend.submission.SubmissionStatus;
 import org.vnwildlife.backend.auth.UserPrincipal;
 import org.vnwildlife.backend.auth.service.JwtTokenService;
@@ -232,6 +235,44 @@ class SubmissionManagementTests {
         mvc.perform(get("/admin/submissions/"+id).session(adminSession)).andExpect(status().isOk())
                 .andExpect(content().string(containsString("10.75"))).andExpect(content().string(containsString("owner@example.test")));
         mvc.perform(get("/api/me/submissions").header("Authorization", bearer(owner)).param("size", "101")).andExpect(status().isBadRequest());
+    }
+
+    @Test void batchesLocationsAndKeepsMissingLocationsOnTheAdminPage() throws Exception {
+        var withLocation = metadata(UUID.randomUUID());
+        withLocation.put("location", Map.of("latitude", 10.75, "longitude", 106.67,
+                "recordedAt", "2025-01-01T00:00:00Z"));
+        String located = send(withLocation, imageBytes, ownerSession, 201).get("id").asText();
+        String unlocated = send(metadata(UUID.randomUUID()), imageBytes, ownerSession, 201).get("id").asText();
+        clearInvocations(locations);
+
+        mvc.perform(get("/api/admin/submissions/pending").param("size", "2").session(adminSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.content[?(@.submission.id == '" + located + "')].location.latitude", contains(10.75)))
+                .andExpect(jsonPath("$.content[?(@.submission.id == '" + unlocated + "')].location.latitude").doesNotExist());
+        verify(locations).findAllById(argThat(ids ->
+                ids instanceof List<?> list && Set.copyOf(list).equals(Set.of(UUID.fromString(located), UUID.fromString(unlocated)))));
+        verify(locations, never()).findById(any());
+    }
+
+    @Test void finishesDatabaseReadBeforeLoadingImagesAndPreservesStorageErrors() throws Exception {
+        UUID id = pendingId(imageBytes, ownerSession);
+        doAnswer(call -> {
+            assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
+            return call.callRealMethod();
+        }).when(images).load(anyString());
+        mvc.perform(get("/api/me/submissions/{id}/image", id).header("Authorization", bearer(owner)))
+                .andExpect(status().isOk()).andExpect(content().contentType(MediaType.IMAGE_PNG));
+        mvc.perform(get("/api/admin/submissions/{id}/image", id).session(adminSession))
+                .andExpect(status().isOk()).andExpect(content().contentType(MediaType.IMAGE_PNG));
+
+        for (var outcome : List.of(HttpStatus.NOT_FOUND, HttpStatus.BAD_GATEWAY)) {
+            doAnswer(call -> {
+                assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
+                throw new ResponseStatusException(outcome);
+            }).when(images).load(anyString());
+            mvc.perform(get("/api/admin/submissions/{id}/image", id).session(adminSession))
+                    .andExpect(status().is(outcome.value()));
+        }
     }
 
     // REQ-18/19/20: duyệt và từ chối từ trang admin (form POST + CSRF), mỗi quyết định tạo đúng 1 thông báo.

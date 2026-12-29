@@ -4,6 +4,7 @@ import org.springframework.data.domain.*;
 import org.vnwildlife.backend.media.ImageStore.StoredImage;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -15,6 +16,7 @@ import org.vnwildlife.backend.species.enums.AnimalGroup;
 import org.vnwildlife.backend.species.repository.SpeciesRepository;
 import org.vnwildlife.backend.species.service.*;
 import java.util.*;
+import java.util.function.BooleanSupplier;
 
 @Service
 @Transactional(readOnly = true)
@@ -127,12 +129,15 @@ public class SpeciesServiceImpl implements SpeciesService {
     }
 
     @Override
-    public StoredImage getCover(String key, boolean administrator) {
-        // Khách chỉ xem ảnh gắn với mục active; admin xem được ảnh của mục đang ngừng hiển thị.
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public Optional<StoredImage> getCover(String key, boolean administrator, BooleanSupplier clientHasCurrentCover) {
+        // Repository kiểm tra quyền hiển thị trong transaction đọc ngắn, trước khi tải ảnh.
         boolean visible = administrator ? repository.existsByCoverImageKey(key)
                 : repository.existsByCoverImageKeyAndActiveTrue(key);
         if (!visible) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy ảnh");
-        return images.load(key);
+        // Chỉ xét bản cache sau khi kiểm tra key còn được tham chiếu và người gọi có quyền xem.
+        if (clientHasCurrentCover.getAsBoolean()) return Optional.empty();
+        return Optional.of(images.load(key));
     }
 
     private SpeciesDetailResponse detail(Species species) {

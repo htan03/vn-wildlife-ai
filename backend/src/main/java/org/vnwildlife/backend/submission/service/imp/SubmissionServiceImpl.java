@@ -8,6 +8,8 @@ import org.springframework.data.domain.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.*;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
@@ -237,7 +239,7 @@ public class SubmissionServiceImpl implements SubmissionService {
     public Page<AdminSubmissionResponse> getPendingAdminSubmissions(UUID adminId, Pageable pageable) {
         return reads.execute(status -> {
             activeUser(adminId, true);
-            return submissions.findByStatus(SubmissionStatus.PENDING_REVIEW, page(pageable)).map(this::adminResponse);
+            return adminPage(submissions.findByStatus(SubmissionStatus.PENDING_REVIEW, page(pageable)));
         });
     }
 
@@ -247,7 +249,7 @@ public class SubmissionServiceImpl implements SubmissionService {
         if (status == null) throw badRequest("Thiếu trạng thái cần lọc");
         return reads.execute(tx -> {
             activeUser(adminId, true);
-            return submissions.findByStatus(status, page(pageable, orderFor(status))).map(this::adminResponse);
+            return adminPage(submissions.findByStatus(status, page(pageable, orderFor(status))));
         });
     }
 
@@ -271,19 +273,24 @@ public class SubmissionServiceImpl implements SubmissionService {
     }
 
     @Override
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public StoredImage getMyImage(UUID userId, UUID submissionId) {
-        return reads.execute(status -> {
+        String key = reads.execute(status -> {
             activeUser(userId, false);
-            return images.load(owned(userId, submissionId).getImageKey());
+            return owned(userId, submissionId).getImageKey();
         });
+        // Chỉ tải byte ảnh sau khi transaction kiểm tra quyền và lấy key đã kết thúc.
+        return images.load(key);
     }
 
     @Override
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public StoredImage getAdminImage(UUID adminId, UUID submissionId) {
-        return reads.execute(status -> {
+        String key = reads.execute(status -> {
             activeUser(adminId, true);
-            return images.load(submissions.findById(submissionId).orElseThrow(this::notFound).getImageKey());
+            return submissions.findById(submissionId).orElseThrow(this::notFound).getImageKey();
         });
+        return images.load(key);
     }
 
     @Override
@@ -414,11 +421,26 @@ public class SubmissionServiceImpl implements SubmissionService {
                 item.getStatus() == SubmissionStatus.REJECTED ? item.getRejectionReason() : null);
     }
 
-    // Entity -> DTO admin: thêm người gửi, vị trí GPS (bảng riêng submission_locations) và thông tin quyết định.
+    private Page<AdminSubmissionResponse> adminPage(Page<Submission> page) {
+        // Lấy vị trí của các dòng thuộc trang hiện tại trong một truy vấn, rồi giữ thứ tự gốc của Page.
+        var ids = page.stream().map(Submission::getId).toList();
+        Map<UUID, SubmissionLocation> locationsById = new HashMap<>();
+        for (var location : locations.findAllById(ids)) {
+            locationsById.put(location.getSubmissionId(), location);
+        }
+        return page.map(item -> adminResponse(item, locationsById.get(item.getId())));
+    }
+
+    // Entity -> DTO admin: thêm người gửi, vị trí GPS và thông tin quyết định.
     // Phải gọi trong transaction vì đọc các quan hệ LAZY (user, reviewedBy).
     private AdminSubmissionResponse adminResponse(Submission item) {
-        var location = locations.findById(item.getId()).map(value -> new AdminSubmissionResponse.Location(
-                value.getLatitude(), value.getLongitude(), value.getAccuracyMeters(), value.getRecordedAt())).orElse(null);
+        return adminResponse(item, locations.findById(item.getId()).orElse(null));
+    }
+
+    private AdminSubmissionResponse adminResponse(Submission item, SubmissionLocation storedLocation) {
+        var location = storedLocation == null ? null : new AdminSubmissionResponse.Location(
+                storedLocation.getLatitude(), storedLocation.getLongitude(),
+                storedLocation.getAccuracyMeters(), storedLocation.getRecordedAt());
         User reviewer = item.getReviewedBy(); // null khi còn chờ duyệt
         return new AdminSubmissionResponse(response(item, true), item.getUser().getId(), item.getUser().getEmail(),
                 item.getUser().getDisplayName(), location,

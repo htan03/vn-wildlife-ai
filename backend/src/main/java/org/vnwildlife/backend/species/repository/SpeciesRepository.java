@@ -5,6 +5,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 import org.vnwildlife.backend.species.entity.Species;
 import org.vnwildlife.backend.species.enums.AnimalGroup;
 import java.util.*;
@@ -33,8 +34,10 @@ public interface SpeciesRepository extends JpaRepository<Species, UUID> {
 
     List<Species> findByActiveTrueAndModelClassCodeIsNotNullOrderByModelClassCodeAsc();
 
+    @Transactional(readOnly = true)
     boolean existsByCoverImageKey(String key);
 
+    @Transactional(readOnly = true)
     boolean existsByCoverImageKeyAndActiveTrue(String key);
 
     // Khóa hàng trong transaction ghi: các thao tác sửa/thay ảnh cùng một mục phải lần lượt thực hiện.

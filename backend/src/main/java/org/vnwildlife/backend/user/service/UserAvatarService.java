@@ -3,6 +3,7 @@ package org.vnwildlife.backend.user.service;
 import org.vnwildlife.backend.media.ImageStore.StoredImage;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -73,10 +74,13 @@ public class UserAvatarService {
         return UserResponse.from(users.saveAndFlush(user));
     }
 
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public StoredImage getOwnAvatar(UUID userId) {
+        // findById đọc trạng thái và key; transaction của repository kết thúc trước lúc tải ảnh.
         return images.load(requireActiveUser(findUser(userId)).getAvatarImageKey());
     }
 
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public StoredImage getAvatarForAdmin(UUID userId) {
         return images.load(findUser(userId).getAvatarImageKey());
     }
