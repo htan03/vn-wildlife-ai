@@ -34,12 +34,12 @@
             <span th:case="'REJECTED'">Đã từ chối</span>
             <span th:case="*" th:text="${item.submission.status}"></span>
           </dd></div>
-          <div><dt>Thời điểm chụp</dt><dd th:text="${item.submission.capturedAt}"></dd></div>
-          <div><dt>Thời điểm gửi lên server</dt><dd th:text="${item.submission.submittedAt}"></dd></div>
+          <div><dt>Thời điểm chụp</dt><dd th:text="${#temporals.format(item.submission.capturedAt, 'dd/MM/yyyy HH:mm:ss', 'Asia/Ho_Chi_Minh')}"></dd></div>
+          <div><dt>Thời điểm gửi lên server</dt><dd th:text="${#temporals.format(item.submission.submittedAt, 'dd/MM/yyyy HH:mm:ss', 'Asia/Ho_Chi_Minh')}"></dd></div>
           <!-- Thông tin quyết định: chỉ có khi đã duyệt/từ chối (reviewedAt != null). -->
           <th:block th:if="${item.reviewedAt != null}">
             <div><dt>Người quyết định</dt><dd th:text="${item.reviewerDisplayName}"></dd></div>
-            <div><dt>Thời điểm quyết định</dt><dd th:text="${item.reviewedAt}"></dd></div>
+            <div><dt>Thời điểm quyết định</dt><dd th:text="${#temporals.format(item.reviewedAt, 'dd/MM/yyyy HH:mm:ss', 'Asia/Ho_Chi_Minh')}"></dd></div>
             <div th:if="${item.rejectionReason != null}"><dt>Lý do từ chối</dt><dd th:text="${item.rejectionReason}"></dd></div>
           </th:block>
         </dl>
@@ -81,7 +81,7 @@
           <div><dt>Vĩ độ</dt><dd th:text="${item.location.latitude}"></dd></div>
           <div><dt>Kinh độ</dt><dd th:text="${item.location.longitude}"></dd></div>
           <div><dt>Độ chính xác GPS</dt><dd th:text="${item.location.accuracyMeters == null ? 'Chưa cung cấp' : item.location.accuracyMeters + ' m'}"></dd></div>
-          <div><dt>Thời điểm lấy vị trí</dt><dd th:text="${item.location.recordedAt}"></dd></div>
+          <div><dt>Thời điểm lấy vị trí</dt><dd th:text="${#temporals.format(item.location.recordedAt, 'dd/MM/yyyy HH:mm:ss', 'Asia/Ho_Chi_Minh')}"></dd></div>
         </dl>
       </section>
     </main>

@@ -48,7 +48,8 @@
                 <td><strong th:text="${item.userDisplayName}"></strong><small th:text="${item.userEmail}"></small></td>
                 <td><strong th:text="${item.submission.predictedSpeciesName}"></strong><small>Dự đoán AI — chưa xác nhận</small></td>
                 <td th:text="${#numbers.formatDecimal(item.submission.confidence * 100, 1, 1) + '%'}"></td>
-                <td><time th:text="${item.submission.capturedAt}"></time><small th:text="${'Gửi: ' + item.submission.submittedAt}"></small></td>
+                <!-- DB lưu giờ UTC, đổi sang giờ Việt Nam khi hiển thị. -->
+                <td><time th:text="${#temporals.format(item.submission.capturedAt, 'dd/MM/yyyy HH:mm:ss', 'Asia/Ho_Chi_Minh')}"></time><small th:text="${'Gửi: ' + #temporals.format(item.submission.submittedAt, 'dd/MM/yyyy HH:mm:ss', 'Asia/Ho_Chi_Minh')}"></small></td>
                 <td th:if="${pending}"><span class="submission-status">Chờ xem xét</span></td>
                 <td th:unless="${pending}">
                   <!-- Đã duyệt: loài admin xác nhận. Đã từ chối: lý do. Kèm ai quyết định, lúc nào. -->
@@ -56,7 +57,7 @@
                         th:text="${approved ? 'Đã duyệt' : 'Đã từ chối'}"></span>
                   <small th:if="${approved}" th:text="${'Loài xác nhận: ' + item.submission.confirmedSpeciesName}"></small>
                   <small th:unless="${approved}" th:text="${'Lý do: ' + item.rejectionReason}"></small>
-                  <small th:text="${'Bởi ' + item.reviewerDisplayName + ' · ' + item.reviewedAt}"></small>
+                  <small th:text="${'Bởi ' + item.reviewerDisplayName + ' · ' + #temporals.format(item.reviewedAt, 'dd/MM/yyyy HH:mm:ss', 'Asia/Ho_Chi_Minh')}"></small>
                 </td>
                 <td><a class="button submission-button" th:href="@{/admin/submissions/{id}(id=${item.submission.id})}">Xem chi tiết</a></td>
               </tr>

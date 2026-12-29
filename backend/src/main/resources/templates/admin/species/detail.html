@@ -32,8 +32,8 @@
                 <span th:if="${species.localNames.isEmpty()}">Chưa chuẩn hóa</span>
                 <ul th:unless="${species.localNames.isEmpty()}"><li th:each="name : ${species.localNames}" th:text="${name}"></li></ul></dd></div>
               <div><dt>Quyền công bố vị trí</dt><dd th:text="${species.locationVisibility.name() == 'PUBLIC' ? 'Công khai' : 'Chỉ quản trị viên'}"></dd></div>
-              <div><dt>Ngày tạo</dt><dd class="species-plain" th:text="${species.createdAt != null ? species.createdAt : 'Chưa chuẩn hóa'}"></dd></div>
-              <div><dt>Cập nhật lúc</dt><dd class="species-plain" th:text="${species.updatedAt != null ? species.updatedAt : 'Chưa chuẩn hóa'}"></dd></div>
+              <div><dt>Ngày tạo</dt><dd class="species-plain" th:text="${species.createdAt != null ? #temporals.format(species.createdAt, 'dd/MM/yyyy HH:mm:ss', 'Asia/Ho_Chi_Minh') : 'Chưa chuẩn hóa'}"></dd></div>
+              <div><dt>Cập nhật lúc</dt><dd class="species-plain" th:text="${species.updatedAt != null ? #temporals.format(species.updatedAt, 'dd/MM/yyyy HH:mm:ss', 'Asia/Ho_Chi_Minh') : 'Chưa chuẩn hóa'}"></dd></div>
             </dl>
           </div>
           <p class="species-plain species-summary" th:text="${species.summary != null ? species.summary : 'Chưa có mô tả ngắn'}"></p>
