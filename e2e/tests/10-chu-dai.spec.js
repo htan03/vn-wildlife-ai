@@ -1,5 +1,5 @@
-// Chữ dài viết liền trên từng màn hình (cùng dạng với lỗi TG-2): chữ phải xuống dòng trong khung,
-// không kéo giãn bảng, không đẩy nút ra ngoài. Mỗi ca xem ở 1280 px và 1920 px (NFR-07).
+// Chữ dài được rút gọn trong danh sách hoặc xuống dòng ở chi tiết,
+// không kéo giãn bảng hay đẩy nút ra ngoài. Kiểm tra tại 1280 px và 1920 px (NFR-07).
 const { test, expect } = require('@playwright/test');
 const { sql, motGiaTri, napLaiDuLieu, traLaiChuGoc, xoaDongGop } = require('../helpers/db');
 const { ADMIN, USER01, tokenApp, guiDongGop } = require('../helpers/du-lieu');
@@ -157,6 +157,10 @@ test('TC-REV-46 Lý do 500 ký tự viết liền ở tab Đã từ chối', asy
   const id = await guiDongGop(request, token);
   await tuChoi(id, 'Ảnh quá mờ');
   await kiemTraBang(page, moUrl(page, '/admin/submissions?status=REJECTED'), () => sql(`UPDATE submissions SET rejection_reason = '${A(500)}' WHERE id = '${id}'`));
+  const lyDo = page.getByText('Lý do: ' + A(500), { exact: true });
+  await expect(lyDo).toHaveCSS('text-overflow', 'ellipsis');
+  await expect(lyDo).toHaveAttribute('title', A(500));
+  expect(await lyDo.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
 });
 test('TC-REV-47 Tên loài 150 ký tự ở trang chi tiết đóng góp', async ({ page, request }) => {
   const id = await guiDongGop(request, token);

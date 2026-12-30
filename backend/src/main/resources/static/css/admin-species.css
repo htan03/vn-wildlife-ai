@@ -19,16 +19,11 @@
 .species-page .species-loading { margin: 0; padding: 14px 24px; color: var(--muted); }
 .species-page .species-table { min-width: 1050px; }
 .species-page .species-table td { font-size: 14px; }
-.species-page .species-table :is(.species-name, .species-scientific) {
-  max-inline-size: 32ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.species-page .species-name { display: block; font-weight: 700; }
+.species-page .species-table { --list-text-width: 32ch; }
+.species-page .species-name { font-weight: 700; }
 .species-page .species-group { display: block; color: var(--muted); margin-top: 5px; font-size: 11px; }
-.species-page .species-scientific { display: block; color: var(--muted); font-style: italic; margin-top: 5px; }
-.species-page .species-code { overflow-wrap: anywhere; max-width: 180px; }
+.species-page .species-scientific { color: var(--muted); font-style: italic; margin-top: 5px; }
+.species-page .species-code { --list-text-width: 180px; }
 .species-page .species-thumb, .species-page .species-image-placeholder { width: 64px; height: 64px; object-fit: cover; border-radius: 5px; background: #edf1e6; }
 .species-page .species-image-placeholder { display: flex; align-items: center; justify-content: center; text-align: center; padding: 6px; color: var(--muted); font-size: 11px; }
 .species-page .species-table-actions { display: flex; flex-wrap: wrap; gap: 6px; min-width: 230px; }

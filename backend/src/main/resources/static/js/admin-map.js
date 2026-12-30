@@ -38,19 +38,25 @@
     items.forEach(item => {
       const article = document.createElement('article');
       const name = document.createElement('strong');
+      name.className = 'list-ellipsis';
       name.textContent = item.speciesName; // textContent: tên có chứa thẻ HTML cũng không bị chạy (NFR-04)
+      name.title = name.textContent;
       article.append(name);
       const accuracy = item.accuracyMeters == null ? 'không có' : '±' + item.accuracyMeters.toLocaleString('vi-VN') + ' m';
       [
         'Mã đóng góp: ' + item.submissionId,
         'Ngày quan sát: ' + formatDate.format(new Date(item.capturedAt)),
-        'Người gửi: ' + item.senderName,
         'Độ chính xác GPS: ' + accuracy
       ].forEach(text => {
         const line = document.createElement('div');
         line.textContent = text;
         article.append(line);
       });
+      const sender = document.createElement('div');
+      sender.className = 'list-ellipsis';
+      sender.textContent = 'Người gửi: ' + item.senderName;
+      sender.title = sender.textContent;
+      article.append(sender);
       const link = document.createElement('a');
       link.href = canvas.dataset.detailUrl + item.submissionId;
       link.textContent = 'Xem chi tiết đóng góp';

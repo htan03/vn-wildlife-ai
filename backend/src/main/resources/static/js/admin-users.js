@@ -146,7 +146,7 @@
       setAvatar(avatar, user);
       const nameBlock = document.createElement('div');
       const name = document.createElement('strong');
-      name.className = 'users-name';
+      name.className = 'users-name list-ellipsis';
       // Dùng textContent cho dữ liệu từ API để tên/email không được diễn giải thành HTML.
       name.textContent = user.displayName;
       name.title = name.textContent;
@@ -161,7 +161,7 @@
       nameCell.append(identity);
       const emailCell = appendCell(row, '', 'users-email');
       const email = document.createElement('span');
-      email.className = 'users-email-text';
+      email.className = 'users-email-text list-ellipsis';
       email.textContent = user.email ?? '—';
       email.title = email.textContent;
       emailCell.append(email);

@@ -1218,6 +1218,14 @@ html:has(.dashboard-page) {
     overflow-x: auto
 }
 
+.list-ellipsis {
+    display: block;
+    max-inline-size: var(--list-text-width, 28ch);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .observations-table {
     width: 100%;
     border-collapse: collapse;
@@ -1271,6 +1279,10 @@ html:has(.dashboard-page) {
     display: flex;
     align-items: center;
     gap: 12px
+}
+
+.observation-cell > div {
+    min-inline-size: 0;
 }
 
 .observation-thumb {
@@ -1327,12 +1339,10 @@ html:has(.dashboard-page) {
 }
 
 .observation-cell strong {
-    display: block;
     font-weight: 700;
     font-size: 10px;
     line-height: 1.5;
-    max-width: 180px;
-    white-space: normal
+    --list-text-width: 180px;
 }
 
 .observation-cell small {

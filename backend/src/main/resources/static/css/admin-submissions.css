@@ -1,7 +1,15 @@
 /* Chỉ định dạng module Đóng góp; dùng lại màu, font và layout admin hiện có. */
-.submission-page .submission-table { min-width: 1120px; }
+.submission-page .submission-table { min-width: 920px; table-layout: fixed; }
+.submission-page .submission-col-photo { width: 105px; }
+.submission-page .submission-col-confidence { width: 75px; }
+.submission-page .submission-col-time { width: 164px; }
+.submission-page .submission-col-result { width: 24%; }
+.submission-page .submission-col-action { width: 132px; }
+.submission-page .submission-table th { white-space: normal; }
 .submission-page .submission-thumb { width: 72px; height: 72px; object-fit: cover; border-radius: 5px; }
-.submission-page td small { display: block; margin-top: 6px; color: var(--muted); overflow-wrap: anywhere; }
+.submission-page .submission-table small { display: block; margin-top: 6px; color: var(--muted); }
+.submission-page .submission-table .list-ellipsis { --list-text-width: 24ch; }
+.submission-page .submission-table .submission-result .list-ellipsis { --list-text-width: 32ch; }
 .submission-page .submission-button { min-height: 36px; padding: 8px 12px; font-size: 11px; border: 1px solid var(--line); background: var(--surface); color: var(--green); }
 .submission-page .submission-status { display: inline-block; padding: 5px 8px; background: #f6efdd; color: #7f673b; border-radius: 4px; white-space: nowrap; }
 .submission-page .submission-empty { padding: 32px; text-align: center; color: var(--muted); }

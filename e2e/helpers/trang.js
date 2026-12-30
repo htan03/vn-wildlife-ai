@@ -60,8 +60,13 @@ const timTran = (page, vung = 'body') => page.evaluate(v => {
   };
   const w = document.createTreeWalker(goc, NodeFilter.SHOW_TEXT);
   while (w.nextNode()) if (w.currentNode.data.trim()) {
+    const phanTu = w.currentNode.parentElement;
     const r = document.createRange(); r.selectNodeContents(w.currentNode);
-    xet(w.currentNode.parentElement, r.getBoundingClientRect(), w.currentNode.data);
+    const hopChu = r.getBoundingClientRect();
+    const rutGon = phanTu.closest('.list-ellipsis');
+    const biCat = rutGon && getComputedStyle(rutGon).overflowX === 'hidden';
+    const hop = biCat ? rutGon.getBoundingClientRect() : hopChu;
+    xet(phanTu, hop, w.currentNode.data);
   }
   goc.querySelectorAll('button, a.button, select, input, textarea, img').forEach(e => e.closest('.leaflet-tile-pane') || xet(e, e.getBoundingClientRect(), e.textContent || e.id || e.tagName));
   return [...kq];
