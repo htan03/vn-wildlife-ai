@@ -175,6 +175,19 @@
     saveButton.disabled = true;
   }
 
+  // Xem trước ảnh vừa chọn; ảnh chỉ được lưu khi bấm Lưu thông tin (ngoài SRS).
+  const coverPreview = find('[data-cover-preview]');
+  const savedCover = coverPreview.getAttribute('src');
+  let previewUrl = null;
+  form.elements.coverImage.addEventListener('change', (event) => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    const file = event.target.files[0];
+    previewUrl = file ? URL.createObjectURL(file) : null;
+    const source = previewUrl || savedCover;
+    if (source) coverPreview.src = source;
+    coverPreview.hidden = !source;
+  });
+
   form.addEventListener('submit', (event) => {
     if (!editor || saving) {
       event.preventDefault();
