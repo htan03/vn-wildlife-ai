@@ -34,6 +34,7 @@ class _SubmissionsScreenState extends State<SubmissionsScreen> {
   final Set<String> _sending = {};
   bool _isLoading = true;
   int _photoRevision = 0;
+  final _photoCache = PhotoCache();
   String? _notice;
 
   @override
@@ -74,7 +75,10 @@ class _SubmissionsScreenState extends State<SubmissionsScreen> {
     if (session == null || session.userId != widget.owner) return;
     setState(() {
       _notice = null;
-      if (reloadPhotos) _photoRevision++;
+      if (reloadPhotos) {
+        _photoRevision++;
+        _photoCache.clear();
+      }
     });
     try {
       await widget.repository.refreshHistory(session);
@@ -217,6 +221,7 @@ class _SubmissionsScreenState extends State<SubmissionsScreen> {
     final state = _sending.contains(item.id)
         ? SubmissionState.sending
         : item.state;
+    final photoKey = (item.id, item.serverId, _photoRevision);
     return Card(
       key: ValueKey(item.id),
       clipBehavior: Clip.antiAlias,
@@ -232,9 +237,13 @@ class _SubmissionsScreenState extends State<SubmissionsScreen> {
                   SizedBox.square(
                     dimension: 72,
                     child: SubmissionPhoto(
-                      key: ValueKey((item.id, item.serverId, _photoRevision)),
+                      key: ValueKey(photoKey),
                       thumbnail: true,
-                      load: () => widget.repository.photo(session, item),
+                      saved: _photoCache.saved(photoKey),
+                      load: () => _photoCache.load(
+                        photoKey,
+                        () => widget.repository.photo(session, item),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),

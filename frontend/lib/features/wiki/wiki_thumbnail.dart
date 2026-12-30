@@ -53,6 +53,7 @@ class _WikiThumbnailState extends State<WikiThumbnail> {
         .ceil();
     return FutureBuilder<Uint8List?>(
       future: _cover,
+      initialData: widget.repository.cachedCover(widget.path),
       builder: (context, snapshot) {
         final bytes = snapshot.data;
         if (bytes == null) return _thumbnailPlaceholder;

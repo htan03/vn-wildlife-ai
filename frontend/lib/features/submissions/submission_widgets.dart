@@ -46,16 +46,49 @@ class SubmissionStatusBadge extends StatelessWidget {
   }
 }
 
+// Giữ ảnh đã tải trong lúc màn hình còn mở, để cuộn lại không phải tải lần nữa.
+class PhotoCache {
+  static const _maxPhotos = 30;
+  final Map<Object, Uint8List> _photos = {};
+  // Ảnh đang tải, để cùng một ảnh không bị gọi hai lần
+  final Map<Object, Future<Uint8List?>> _requests = {};
+
+  Uint8List? saved(Object key) => _photos[key];
+
+  Future<Uint8List?> load(Object key, Future<Uint8List?> Function() download) =>
+      _requests[key] ??= _download(key, download).whenComplete(() {
+        _requests.remove(key);
+      });
+
+  Future<Uint8List?> _download(
+    Object key,
+    Future<Uint8List?> Function() download,
+  ) async {
+    final photo = _photos[key] ?? await download();
+    if (photo == null) return null;
+    // Đủ số lượng thì bỏ ảnh cũ nhất để không tốn bộ nhớ
+    if (!_photos.containsKey(key) && _photos.length >= _maxPhotos) {
+      _photos.remove(_photos.keys.first);
+    }
+    return _photos[key] = photo;
+  }
+
+  void clear() => _photos.clear();
+}
+
+
 class SubmissionPhoto extends StatefulWidget {
   const SubmissionPhoto({
     super.key,
     required this.load,
+    this.saved,
     this.thumbnail = false,
     this.displayWidth = 72,
     this.semanticLabel = 'Ảnh đóng góp',
   });
 
   final Future<Uint8List?> Function() load;
+  final Uint8List? saved;
   final bool thumbnail;
   final double displayWidth;
   final String semanticLabel;
@@ -84,8 +117,9 @@ class _SubmissionPhotoState extends State<SubmissionPhoto> {
         color: Theme.of(context).colorScheme.surfaceContainerHighest,
         child: FutureBuilder<Uint8List?>(
           future: _photo,
+          initialData: widget.saved,
           builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
+            if (snapshot.connectionState == ConnectionState.waiting && snapshot.data == null) {
               return widget.thumbnail
                   ? const Center(
                       child: SizedBox.square(

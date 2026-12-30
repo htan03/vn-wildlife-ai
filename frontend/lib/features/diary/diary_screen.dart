@@ -30,6 +30,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
   bool _hasMore = true;
   int _nextPage = 0;
   int _photoRevision = 0;
+  final _photoCache = PhotoCache();
   String? _notice;
 
   @override
@@ -68,6 +69,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
         if (reset) {
           _entries.clear();
           _photoRevision++;
+          _photoCache.clear();
         }
         final known = _entries.map((entry) => entry.id).toSet();
         _entries.addAll(result.entries.where((entry) => known.add(entry.id)));
@@ -205,7 +207,11 @@ class _DiaryScreenState extends State<DiaryScreen> {
                           key: ValueKey((entry.id, _photoRevision)),
                           entry: entry,
                           width: width,
-                          load: () => widget.repository.photo(session, entry),
+                          saved: _photoCache.saved((entry.id, _photoRevision)),
+                          load: () => _photoCache.load(
+                            (entry.id, _photoRevision),
+                            () => widget.repository.photo(session, entry),
+                          ),
                           onTap: () => widget.onOpenEntry(entry),
                         );
                       },
@@ -320,12 +326,14 @@ class _ObservationTile extends StatelessWidget {
     super.key,
     required this.entry,
     required this.width,
+    required this.saved,
     required this.load,
     required this.onTap,
   });
 
   final DiaryEntry entry;
   final double width;
+  final Uint8List? saved;
   final Future<Uint8List?> Function() load;
   final VoidCallback onTap;
 
@@ -344,6 +352,7 @@ class _ObservationTile extends StatelessWidget {
             SizedBox(
               height: width * .72,
               child: SubmissionPhoto(
+                saved: saved,
                 load: load,
                 thumbnail: true,
                 displayWidth: width,

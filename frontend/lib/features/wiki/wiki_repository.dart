@@ -38,6 +38,11 @@ class WikiRepository extends ChangeNotifier {
   String? notice;
   bool _disposed = false; // đã kết thúc vòng đời wiki chưa?
   Future<void>? _pending; // có đang thực hiện tác vụ refresh
+  // Ảnh bìa đã tải, dùng lại khi cuộn danh sách. Ảnh mới luôn có đường dẫn mới.
+  static const _maxCovers = 50;
+  final Map<String, Uint8List> _covers = {};
+  // Ảnh đang tải, để cùng một ảnh không bị gọi hai lần
+  final Map<String, Future<Uint8List?>> _coverRequests = {};
 
   static Future<Box<String>> _openWikiBox() async {
     await Hive.initFlutter();
@@ -283,7 +288,18 @@ class WikiRepository extends ChangeNotifier {
     }
   }
 
+    // Trả ảnh có sẵn ngay, không phải chờ
+  Uint8List? cachedCover(String path) => _covers[path];
+
   Future<Uint8List?> fetchCover(String path) async {
+    final saved = _covers[path];
+    if (saved != null) return saved;
+    return _coverRequests[path] ??= _downloadCover(path).whenComplete(() {
+      _coverRequests.remove(path);
+    });
+  }
+
+  Future<Uint8List?> _downloadCover(String path) async {
     if (!RegExp(r'^/media/species/[\w-]+\.(jpg|jpeg|png)$').hasMatch(path)) {
       return null;
     }
@@ -292,7 +308,10 @@ class WikiRepository extends ChangeNotifier {
       if (response.statusCode == 200 &&
           // ?. sử dụng phương thức an toàn, nếu headers null trả về null
           response.headers['content-type']?.startsWith('image/') == true) {
-        return response.bodyBytes; // bodyBytes giữ nguyên mảng byte gốc
+        // Đủ số lượng thì bỏ ảnh cũ nhất để không tốn bộ nhớ
+        if (_covers.length >= _maxCovers) _covers.remove(_covers.keys.first);
+        // bodyBytes giữ nguyên mảng byte gốc
+        return _covers[path] = response.bodyBytes;
       }
     } on Exception {
       // Ảnh chỉ tải khi có mạng, lỗi tải ảnh không làm mất nội dung Wiki
