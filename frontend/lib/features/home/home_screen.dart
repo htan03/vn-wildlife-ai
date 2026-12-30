@@ -184,9 +184,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   void _showPermissionMessage(String message, {bool canOpenSettings = false}) {
-    ScaffoldMessenger.of(context).showSnackBar(
+    final messenger = ScaffoldMessenger.of(context);
+    // Xóa thông báo cũ để chụp nhiều lần không bị xếp hàng
+    messenger.clearSnackBars();
+    messenger.showSnackBar(
       SnackBar(
         content: Text(message),
+        // Thông báo có nút mặc định không tự tắt, nên phải đặt false
+        persist: false,
         action: canOpenSettings
             ? SnackBarAction(
                 label: 'Cài đặt',
@@ -224,7 +229,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
       if (!locationStatus.isGranted) {
         _showPermissionMessage(
-          'Không lấy được vị trí. Bạn vẫn có thể chụp và gửi ảnh '
+          'Không lấy được vị trí. Bạn vẫn có thể chụp và gửi '
           'không kèm vị trí.',
           canOpenSettings: locationStatus.isPermanentlyDenied,
         );
