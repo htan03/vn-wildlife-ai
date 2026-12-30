@@ -211,9 +211,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       // Kiểm tra quyền camera
       if (!cameraStatus.isGranted) {
         _showPermissionMessage(
-          cameraStatus.isPermanentlyDenied
-              ? 'Hãy mở cài đặt để cấp quyền camera.'
-              : 'Ứng dụng cần quyền camera để chụp ảnh.',
+          'Cần quyền truy cập camera để chụp ảnh. '
+          'Vui lòng cấp quyền trong phần Cài đặt.',
           canOpenSettings: cameraStatus.isPermanentlyDenied,
         );
         return;
@@ -225,7 +224,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
       if (!locationStatus.isGranted) {
         _showPermissionMessage(
-          'Chưa có quyền vị trí. Bạn vẫn có thể chụp và gửi ảnh '
+          'Không lấy được vị trí. Bạn vẫn có thể chụp và gửi ảnh '
           'không kèm vị trí.',
           canOpenSettings: locationStatus.isPermanentlyDenied,
         );

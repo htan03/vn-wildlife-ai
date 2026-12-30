@@ -199,7 +199,7 @@ class _RecognitionResultScreenState extends State<RecognitionResultScreen> {
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 8),
-                if (_confidenceBySpecies.isEmpty) const Text('Không xác định'),
+                if (_confidenceBySpecies.isEmpty) const Text('Không xác định. Hãy chụp lại rõ hơn và đủ sáng.'),
                 if (_loadingCatalog) const LinearProgressIndicator(),
                 if (_confidenceBySpecies.isNotEmpty &&
                     !_loadingCatalog &&
